@@ -1,0 +1,69 @@
+docs/superpowers/specs/2026-12-14-frontend-magazine-redesign-design.md
+  s_d9d8e12c7ad680::t_264882ded067a6 1-107
+tests/cli.rs
+  s_d9d8e12c7ad680::t_8081ce5fc859ae 167-170
+  s_d9d8e12c7ad680::t_e2eede0a2423ff 158-159
+  s_d9d8e12c7ad680::t_b8fad5cbc0e234 160
+  s_d9d8e12c7ad680::t_c5bf09ccdd83cc 19-20,155-157,161-162,458,460
+  s_d9d8e12c7ad680::t_d93a9cb0b10a93 147-154,163-166,171-187
+  s_d9d8e12c7ad680::t_a842cbd573d71d 21-24,451
+  s_d9d8e12c7ad680::t_e8a5f415dc8465 146
+src/site.rs
+  s_d9d8e12c7ad680::t_61e9b00a3b72d0 157
+  s_d9d8e12c7ad680::t_ec9d638001c7b9 135,186
+  s_d9d8e12c7ad680::t_f60402b8402216 112
+  s_d9d8e12c7ad680::t_b0782329d8f2ba 200
+  s_d9d8e12c7ad680::t_6e690fb44ae247 116-117,120
+  s_d9d8e12c7ad680::t_1d8ff13fc356ad 148-151,176-181,215
+  s_d9d8e12c7ad680::t_a842cbd573d71d 92
+  s_d9d8e12c7ad680::t_43a2cd4944404b 4,22-28,185,189-195,198,210,234-241,248
+  s_d9d8e12c7ad680::t_a0364edb44461a 30,79-80,83-84,88-91,93-110,113-115,122-134,136-143,145-147,152-156,158-173
+  s_d9d8e12c7ad680::t_1ccb7cf58345a0 111
+  s_d9d8e12c7ad680::t_bd3b94b56c6ea8 144
+  s_d9d8e12c7ad680::t_f80c8d5c6d06a8 175
+  s_d9d8e12c7ad680::t_67010d9264a0fa 182-183
+src/site.css
+  s_d9d8e12c7ad680::t_607b2c36fdb1af 223-238
+  s_d9d8e12c7ad680::t_e77bb883f6a45a 3-222,239-505
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "debc5dbc5c90fb6bba17e5a94dd295c5223ddb7f",
+  "prompts": {},
+  "sessions": {
+    "s_d9d8e12c7ad680": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26411-cf16-7de3-b8e0-7cd06208ad7f",
+        "model": "zcode/GLM-5.3-Flash"
+      },
+      "human_author": "victorchu <victorchu0610@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_1ccb7cf58345a0": 49,
+    "t_1d8ff13fc356ad": 49,
+    "t_264882ded067a6": 48,
+    "t_2f601cfbd52465": 49,
+    "t_43a2cd4944404b": 49,
+    "t_607b2c36fdb1af": 49,
+    "t_61e9b00a3b72d0": 49,
+    "t_6e690fb44ae247": 49,
+    "t_749fa27aba46a7": 49,
+    "t_8081ce5fc859ae": 49,
+    "t_a0364edb44461a": 49,
+    "t_a842cbd573d71d": 49,
+    "t_b0782329d8f2ba": 49,
+    "t_b8fad5cbc0e234": 49,
+    "t_bd3b94b56c6ea8": 49,
+    "t_c5bf09ccdd83cc": 49,
+    "t_d93a9cb0b10a93": 49,
+    "t_e2eede0a2423ff": 49,
+    "t_e77bb883f6a45a": 49,
+    "t_e92745d2a97136": 49,
+    "t_ec9d638001c7b9": 49,
+    "t_f60402b8402216": 49,
+    "t_f9ab0fde1b4958": 49
+  }
+}
