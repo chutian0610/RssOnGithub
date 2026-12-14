@@ -13,21 +13,141 @@ use tempfile::tempdir;
 
 const ARTICLE: &str = r#"<article><a href="/story#section">Rust &amp; RSS</a><time datetime="2025-02-03T01:00:00+08:00"></time></article>"#;
 const FUTURE_ARTICLE: &str = r#"<article><a href="/about">About</a><time datetime="2117-06-07T01:00:00+08:00"></time></article>"#;
+const FIRST_PAGE: &str = "<article><a href=\"/new-story\">Newest</a><time>Posted on 2025-04-03</time><p>Brief\x08 description</p></article><a rel=\"next\" href=\"/page-two\">Next</a>";
+const SECOND_PAGE: &str =
+    "<article><a href=\"/old-story\">Older</a><time>Date unavailable</time></article>";
+const STORY_BODY: &str = r#"<main class="entry-body"><p>Full story</p><pre><code>let x = 1;</code></pre><img src="/image.png"><a href="notes">Notes</a><script>fixture_marker</script><aside class="post-tools">Unrelated navigation</aside></main>"#;
 const BROWSER_PAGE: &str = r#"<!doctype html><main><article><a>Loading</a></article></main>
 <script>
 setTimeout(async () => {
   const response = await fetch('/items');
-  document.querySelector('main').innerHTML = await response.text();
+  document.querySelector('main').innerHTML = await response.text() +
+    '<a rel="next" href="/browser-page-two">Next</a>';
 }, 400);
 </script>"#;
+const BROWSER_MORE: &str = r#"<main></main><script>
+setTimeout(() => {
+  document.querySelector('main').innerHTML =
+    '<article><a href="/browser-story">Browser story</a><time>2026-01-01</time></article>';
+}, 350);
+</script>"#;
+const BROWSER_STORY: &str = r#"<main class="entry-body"></main><script>
+setTimeout(() => {
+  document.querySelector('main').innerHTML = '<pre><code>Browser detail</code></pre>';
+}, 350);
+</script>"#;
+
+#[test]
+fn follows_next_page_and_keeps_entries_with_invalid_dates() {
+    let server = Server::start();
+    let temp = tempdir().unwrap();
+    configure_pagination(temp.path(), &server, "");
+    expect_success(&run_with_report(temp.path()));
+
+    let feed = read_feed(temp.path());
+    assert_eq!(feed.items().len(), 2);
+    let first = feed
+        .items()
+        .iter()
+        .find(|item| item.title() == Some("Newest"))
+        .unwrap();
+    assert!(!first.description().unwrap().contains('\x08'));
+    let published = chrono::DateTime::parse_from_rfc2822(first.pub_date().unwrap()).unwrap();
+    assert_eq!(published.to_rfc3339(), "2025-04-02T16:00:00+00:00");
+    let report = read_report(temp.path());
+    assert_eq!(report["status"], "partial_success");
+    assert_eq!(report["sources"][0]["pages_fetched"], 2);
+    assert_eq!(report["sources"][0]["date_failures"], 1);
+
+    let config = temp.path().join("sources.yml");
+    let changed = std::fs::read_to_string(&config)
+        .unwrap()
+        .replace("/page-one", "/bad-dates");
+    std::fs::write(config, changed).unwrap();
+    expect_success(&run_with_report(temp.path()));
+    let feed = read_feed(temp.path());
+    let first = feed
+        .items()
+        .iter()
+        .find(|item| item.title() == Some("Newest"))
+        .unwrap();
+    assert_eq!(
+        chrono::DateTime::parse_from_rfc2822(first.pub_date().unwrap()).unwrap(),
+        published
+    );
+    assert_eq!(read_report(temp.path())["sources"][0]["date_failures"], 2);
+}
+
+#[test]
+fn retains_first_page_when_the_next_page_fails() {
+    let server = Server::start();
+    let temp = tempdir().unwrap();
+    configure_pagination(temp.path(), &server, "");
+    let config = temp.path().join("sources.yml");
+    let changed = std::fs::read_to_string(&config)
+        .unwrap()
+        .replace("/page-one", "/broken-next");
+    std::fs::write(config, changed).unwrap();
+
+    expect_success(&run_with_report(temp.path()));
+    assert_eq!(read_feed(temp.path()).items().len(), 1);
+    let report = read_report(temp.path());
+    assert_eq!(report["status"], "partial_success");
+    assert_eq!(report["sources"][0]["pages_fetched"], 1);
+    assert_eq!(report["sources"][0]["pagination_failed"], true);
+}
+
+#[test]
+fn shares_sanitized_content_and_reuses_it_on_later_runs() {
+    let server = Server::start();
+    let temp = tempdir().unwrap();
+    configure_pagination(
+        temp.path(),
+        &server,
+        "    detail:\n      content: .entry-body\n      exclude: [.post-tools]\n      max_per_run: 1\n",
+    );
+    expect_success(&run_with_report(temp.path()));
+    let report = read_report(temp.path());
+    assert_eq!(report["sources"][0]["details_fetched"], 1);
+    assert_eq!(report["sources"][0]["details_pending"], 1);
+    assert_eq!(report["sources"][0]["details_failed"], 0);
+    let feed = read_feed(temp.path());
+    assert_eq!(feed.items().len(), 2);
+    let article = feed
+        .items()
+        .iter()
+        .find(|item| item.title() == Some("Newest"))
+        .unwrap();
+    let content = article.content().unwrap();
+    assert!(content.contains("<pre><code>let x = 1;</code></pre>"));
+    assert!(content.contains(&format!("{}/image.png", server.url)));
+    assert!(content.contains(&format!("{}/notes", server.url)));
+    assert!(!content.contains("fixture_marker"));
+    assert!(!content.contains("Unrelated navigation"));
+    let day = std::fs::read_to_string(temp.path().join("public/daily/2025-04-03.html")).unwrap();
+    assert!(day.contains("<details>"));
+    assert!(day.contains(content));
+
+    expect_success(&run_with_report(temp.path()));
+    let report = read_report(temp.path());
+    assert_eq!(report["sources"][0]["details_fetched"], 0);
+    assert_eq!(report["sources"][0]["details_pending"], 0);
+    assert_eq!(report["sources"][0]["details_failed"], 1);
+    assert_eq!(report["sources"][0]["new_articles"], 0);
+    assert_eq!(read_feed(temp.path()).items(), feed.items());
+}
 
 #[test]
 fn keeps_previous_entries_when_one_source_fails() {
     let server = Server::start();
     let temp = tempdir().unwrap();
     configure(temp.path(), &server, ("articles", "http"));
-    let initial = run(temp.path(), None);
+    let initial = run_with_report(temp.path());
     expect_success(&initial);
+    let report = read_report(temp.path());
+    assert_eq!(report["status"], "success");
+    assert_eq!(report["sources"][0]["new_articles"], 1);
+    assert_eq!(report["output"]["feeds"], 2);
     let original = std::fs::read(temp.path().join("state.json")).unwrap();
     let feed = read_feed(temp.path());
     assert_eq!(feed.items().len(), 1);
@@ -38,8 +158,25 @@ fn keeps_previous_entries_when_one_source_fails() {
     );
 
     configure(temp.path(), &server, ("unavailable", "http"));
-    let next = run(temp.path(), None);
+    let next = run_with_report(temp.path());
     expect_success(&next);
+    let report = read_report(temp.path());
+    assert_eq!(report["status"], "partial_success");
+    assert_eq!(report["sources"][0]["id"], "sample");
+    assert_eq!(report["sources"][0]["mode"], "http");
+    assert_eq!(report["sources"][0]["status"], "failed");
+    assert_eq!(report["sources"][0]["retained_articles"], 1);
+    assert!(
+        report["sources"][0]["error"]
+            .as_str()
+            .unwrap()
+            .contains("503")
+    );
+    assert_eq!(report["sources"][1]["status"], "success");
+    assert_eq!(report["sources"][1]["articles"], 1);
+    assert_eq!(report["sources"][1]["new_articles"], 0);
+    assert_eq!(report["output"]["daily_pages"], 1);
+    assert_eq!(report["output"]["state_saved"], true);
     let log = String::from_utf8_lossy(&next.stderr);
     assert!(log.contains("sample: fetch failed"));
     assert!(log.contains("other: 1 articles, 0 new"));
@@ -52,17 +189,76 @@ fn keeps_previous_entries_when_one_source_fails() {
 }
 
 #[test]
+fn reports_all_sources_failed_without_overwriting_history() {
+    let server = Server::start();
+    let temp = tempdir().unwrap();
+    configure(temp.path(), &server, ("articles", "http"));
+    expect_success(&run_with_report(temp.path()));
+    let state = temp.path().join("state.json");
+    let feed = temp.path().join("public/feeds/sample.xml");
+    let before_state = std::fs::read(&state).unwrap();
+    let before_feed = std::fs::read(&feed).unwrap();
+
+    let config = temp.path().join("sources.yml");
+    let unavailable = std::fs::read_to_string(&config)
+        .unwrap()
+        .replace("/articles", "/unavailable");
+    std::fs::write(config, unavailable).unwrap();
+    assert!(!run_with_report(temp.path()).status.success());
+    let report = read_report(temp.path());
+    assert_eq!(report["status"], "failed");
+    assert_eq!(report["error"], "all configured sources failed");
+    assert!(report["output"].is_null());
+    assert_eq!(report["sources"][0]["retained_articles"], 1);
+    assert_eq!(report["sources"][1]["status"], "failed");
+    assert_eq!(std::fs::read(state).unwrap(), before_state);
+    assert_eq!(std::fs::read(feed).unwrap(), before_feed);
+}
+
+#[test]
+fn reports_generation_failure_after_successful_fetches() {
+    let server = Server::start();
+    let temp = tempdir().unwrap();
+    configure(temp.path(), &server, ("articles", "http"));
+    std::fs::write(temp.path().join("public"), "").unwrap();
+
+    assert!(!run_with_report(temp.path()).status.success());
+    let report = read_report(temp.path());
+    assert_eq!(report["status"], "failed");
+    assert_eq!(report["sources"][0]["status"], "success");
+    assert!(
+        report["error"]
+            .as_str()
+            .unwrap()
+            .contains("generate RSS and daily pages")
+    );
+    assert!(report["output"].is_null());
+    assert!(!temp.path().join("state.json").exists());
+}
+
+#[test]
 #[ignore = "requires Chrome or Chromium"]
-fn captures_articles_inserted_by_javascript() {
+fn navigates_rendered_pages_and_fetches_javascript_article_content() {
     let server = Server::start();
     let temp = tempdir().unwrap();
     configure(temp.path(), &server, ("browser", "browser"));
+    let config = temp.path().join("sources.yml");
+    let content = std::fs::read_to_string(&config).unwrap().replace(
+        "    mode: browser\n",
+        "    mode: browser\n    pagination:\n      next: 'a[rel=\"next\"]'\n      max_pages: 2\n    detail:\n      content: .entry-body\n      max_per_run: 1\n",
+    );
+    std::fs::write(config, content).unwrap();
     let chrome = std::env::var_os("RSSONGITHUB_CHROME_PATH");
     let output = run(temp.path(), chrome.as_deref().map(Path::new));
     expect_success(&output);
     let feed = read_feed(temp.path());
-    assert_eq!(feed.items().len(), 1);
-    assert_eq!(feed.items()[0].title(), Some("Rust & RSS"));
+    assert_eq!(feed.items().len(), 2);
+    assert_eq!(feed.items()[1].title(), Some("Rust & RSS"));
+    assert_eq!(feed.items()[0].title(), Some("Browser story"));
+    assert_eq!(
+        feed.items()[0].content(),
+        Some("<pre><code>Browser detail</code></pre>")
+    );
 }
 
 fn configure(path: &Path, server: &Server, sample: (&str, &str)) {
@@ -90,6 +286,31 @@ fn configure(path: &Path, server: &Server, sample: (&str, &str)) {
     std::fs::write(path.join("sources.yml"), config).unwrap();
 }
 
+fn configure_pagination(path: &Path, server: &Server, extra: &str) {
+    std::fs::write(
+        path.join("sources.yml"),
+        format!(
+            r#"sources:
+  - id: sample
+    title: Sample
+    url: {}/page-one
+    pagination:
+      next: 'a[rel="next"]'
+      max_pages: 2
+{extra}    selectors:
+      item: article
+      title: a
+      link: a
+      date: time
+      date_pattern: '(\d{{4}}-\d{{2}}-\d{{2}})$'
+      summary: p
+"#,
+            server.url
+        ),
+    )
+    .unwrap();
+}
+
 fn run(path: &Path, chrome: Option<&Path>) -> Output {
     let mut command = Command::new(env!("CARGO_BIN_EXE_rssongithub"));
     command.current_dir(path).arg("run");
@@ -97,6 +318,18 @@ fn run(path: &Path, chrome: Option<&Path>) -> Output {
         command.arg("--chrome-path").arg(chrome);
     }
     command.output().unwrap()
+}
+
+fn run_with_report(path: &Path) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_rssongithub"))
+        .current_dir(path)
+        .args(["run", "--report", "run.json"])
+        .output()
+        .unwrap()
+}
+
+fn read_report(path: &Path) -> serde_json::Value {
+    serde_json::from_slice(&std::fs::read(path.join("run.json")).unwrap()).unwrap()
 }
 
 fn expect_success(output: &Output) {
@@ -166,7 +399,17 @@ fn serve(mut stream: TcpStream) -> std::io::Result<()> {
     }
     let (status, body) = match request.split_whitespace().nth(1) {
         Some("/articles" | "/items") => ("200 OK", format!("{ARTICLE}{FUTURE_ARTICLE}")),
+        Some("/page-one") => ("200 OK", FIRST_PAGE.to_owned()),
+        Some("/broken-next") => ("200 OK", FIRST_PAGE.replace("/page-two", "/unavailable")),
+        Some("/bad-dates") => (
+            "200 OK",
+            FIRST_PAGE.replace("Posted on 2025-04-03", "Date unavailable"),
+        ),
+        Some("/page-two") => ("200 OK", SECOND_PAGE.to_owned()),
+        Some("/new-story") => ("200 OK", STORY_BODY.to_owned()),
         Some("/browser") => ("200 OK", BROWSER_PAGE.to_owned()),
+        Some("/browser-page-two") => ("200 OK", BROWSER_MORE.to_owned()),
+        Some("/browser-story") => ("200 OK", BROWSER_STORY.to_owned()),
         _ => ("503 Service Unavailable", String::new()),
     };
     write!(

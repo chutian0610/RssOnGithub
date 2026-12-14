@@ -5,6 +5,7 @@ edition = "2024"
 publish = false
 
 [dependencies]
+ammonia = "4"
 anyhow = "1"
 chrono = { version = "0.4", features = ["serde"] }
 chrono-tz = { version = "0.10", features = ["serde"] }
@@ -12,6 +13,7 @@ chromiumoxide = { version = "0.9", default-features = false }
 clap = { version = "4", features = ["derive"] }
 futures-util = "0.3"
 html-escape = "0.2"
+regex = "1"
 reqwest = { version = "0.13", default-features = false, features = ["native-tls", "charset"] }
 rss = "2"
 scraper = "0.24"

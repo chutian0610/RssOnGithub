@@ -65,7 +65,7 @@ jobs:
         run: time cargo build --locked --release
 
       - name: Collect articles
-        run: ./target/release/rssongithub run
+        run: ./target/release/rssongithub run --report run.json
 
       - name: Save article history
         uses: actions/upload-artifact@v7
@@ -89,6 +89,51 @@ jobs:
         uses: actions/upload-pages-artifact@v4
         with:
           path: public
+
+      - name: Summarize collection
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: |
+          if [[ ! -s run.json ]]; then
+            printf '%s\n' '## 抓取报告' '' '本次运行未生成报告，请查看失败步骤的日志。' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          jq -r '
+            def excerpt: gsub("[[:space:]]+"; " ") | .[0:300] | @html;
+            "## 抓取报告",
+            "",
+            "结果 **\(.status)**，总耗时 \(.elapsed_ms) ms",
+            "",
+            (if .output then
+              "生成 \(.output.feeds) 份 RSS、\(.output.daily_pages) 个日期页，耗时 \(.output.elapsed_ms) ms。"
+              + (if .output.state_saved then " 已保存文章历史。" else " 文章历史保存失败。" end)
+            else "本次未完成产物生成。" end),
+            (if .error then "", "<pre>\(.error | excerpt)</pre>" else empty end),
+            (if (.sources | length) > 0 then
+              "",
+              "| 来源 | 模式 | 结果 | 列表页 | 有效条目 | 新增 | 保留历史 | 日期异常 | 正文 (完成/待补/失败) | 耗时 (ms) |",
+              "| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+              (.sources[] | "| \(.id) | \(.mode) | \(.status) | \(.pages_fetched) | \(.articles) | \(.new_articles) | \(.retained_articles) | \(.date_failures) | \(.details_fetched)/\(.details_pending)/\(.details_failed) | \(.elapsed_ms) |")
+            else empty end),
+            (if any(.sources[]; .error != null) then
+              "",
+              "### 来源失败原因",
+              "",
+              "<pre>",
+              (.sources[] | select(.error != null) | "\(.id) — \(.error | excerpt)"),
+              "</pre>"
+            else empty end)
+          ' run.json >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Save run report
+        if: ${{ !cancelled() && hashFiles('run.json') != '' }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: rssongithub-run-report-${{ github.run_attempt }}
+          path: run.json
+          if-no-files-found: error
+          retention-days: 90
 
   deploy:
     if: inputs.publish

@@ -11,10 +11,18 @@ h2 { margin: 0; font-size: 1.2rem; line-height: 1.45; }
 a { color: #1e5870; text-underline-offset: 0.16em; overflow-wrap: anywhere; }
 a:hover { color: #0b3648; }
 a:focus-visible { outline: 2px solid #1e5870; outline-offset: 3px; }
-ul { list-style: none; padding: 0; }
+.feeds, .dates, .articles { list-style: none; padding: 0; }
 .feeds { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; margin-bottom: 2rem; }
-.dates li, .articles li { border-top: 1px solid #b7c9d3; padding: 0.85rem 0; }
+.dates > li, .articles > li { border-top: 1px solid #b7c9d3; padding: 0.85rem 0; }
 .dates li { display: flex; justify-content: space-between; }
 .dates span, .source, .count { color: #435c69; }
 .source { margin: 0 0 0.25rem; font-size: 0.88rem; }
-.articles li p:last-child { margin: 0.35rem 0 0; }
+.articles > li > p:last-child { margin: 0.35rem 0 0; }
+.articles details { margin-top: 0.55rem; }
+.articles details > summary { width: fit-content; color: #1e5870; cursor: pointer; }
+.articles details > summary:focus-visible { outline: 2px solid #1e5870; outline-offset: 3px; }
+.article-body { margin-top: 0.8rem; overflow-wrap: anywhere; }
+.article-body img { max-width: 100%; height: auto; }
+.article-body pre { overflow-x: auto; padding: 0.65rem; background: #e0e9ef; overflow-wrap: normal; }
+.article-body table { display: block; overflow-x: auto; border-collapse: collapse; }
+.article-body th, .article-body td { border: 1px solid #b7c9d3; padding: 0.25rem 0.5rem; }

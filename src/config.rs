@@ -1,9 +1,10 @@
-use std::{collections::HashSet, fs, path::Path};
+use std::{collections::HashSet, fs, num::NonZeroUsize, path::Path};
 
 use anyhow::{Context, Result, ensure};
 use chrono_tz::Tz;
+use regex::Regex;
 use scraper::Selector;
-use serde::{Deserialize, Deserializer, de};
+use serde::{Deserialize, Deserializer, Serialize, de};
 use url::Url;
 
 #[derive(Deserialize)]
@@ -27,9 +28,29 @@ pub struct Source {
     pub timeout_seconds: u64,
     pub wait_for: Option<Css>,
     pub selectors: Selectors,
+    pub pagination: Option<Pagination>,
+    pub detail: Option<Detail>,
 }
 
-#[derive(Clone, Copy, Default, Deserialize)]
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Pagination {
+    pub next: Css,
+    #[serde(default = "one_page")]
+    pub max_pages: NonZeroUsize,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Detail {
+    pub content: Css,
+    #[serde(default)]
+    pub exclude: Vec<Css>,
+    #[serde(default = "default_detail_limit")]
+    pub max_per_run: NonZeroUsize,
+}
+
+#[derive(Clone, Copy, Default, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Mode {
     #[default]
@@ -44,7 +65,32 @@ pub struct Selectors {
     pub title: Css,
     pub link: Css,
     pub date: Option<Css>,
+    pub date_pattern: Option<DatePattern>,
     pub summary: Option<Css>,
+}
+
+pub struct DatePattern(Regex);
+
+impl DatePattern {
+    pub fn extract<'a>(&self, value: &'a str) -> Option<&'a str> {
+        self.0
+            .captures(value)?
+            .get(1)
+            .map(|capture| capture.as_str())
+    }
+}
+
+impl<'de> Deserialize<'de> for DatePattern {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let pattern = String::deserialize(deserializer)?;
+        let regex = Regex::new(&pattern).map_err(de::Error::custom)?;
+        if regex.captures_len() != 2 {
+            return Err(de::Error::custom(
+                "date_pattern must have exactly one capture group",
+            ));
+        }
+        Ok(Self(regex))
+    }
 }
 
 pub struct Css {
@@ -95,6 +141,11 @@ impl Config {
                 "source {} needs a positive timeout",
                 source.id
             );
+            ensure!(
+                source.selectors.date_pattern.is_none() || source.selectors.date.is_some(),
+                "source {} needs a date selector for date_pattern",
+                source.id
+            );
         }
         Ok(config)
     }
@@ -120,4 +171,12 @@ fn default_timeout() -> u64 {
 
 fn default_timezone() -> Tz {
     chrono_tz::Asia::Shanghai
+}
+
+fn one_page() -> NonZeroUsize {
+    NonZeroUsize::MIN
+}
+
+fn default_detail_limit() -> NonZeroUsize {
+    NonZeroUsize::new(10).unwrap()
 }

@@ -4,8 +4,32 @@ sources:
     title: plantegg
     url: https://plantegg.github.io/archives/
     mode: http
+    pagination:
+      next: 'a[rel="next"][href]'
+      max_pages: 2
+    detail:
+      content: '.post-body[itemprop="articleBody"]'
     selectors:
       item: article
       title: .post-title-link
       link: .post-title-link
       date: 'time[itemprop="dateCreated"]'
+  - id: kriszhang
+    title: Kris 的博客
+    url: https://kriszhang.com/
+    mode: http
+    pagination:
+      next: '.pager .next a[href]'
+      max_pages: 2
+    detail:
+      content: 'article .post-container'
+      exclude:
+        - '#donate_module'
+        - .pager
+    selectors:
+      item: .post-preview
+      title: .post-title
+      link: 'a[href]'
+      date: .post-meta
+      date_pattern: '(\d{4}-\d{2}-\d{2})$'
+      summary: .post-content-preview
