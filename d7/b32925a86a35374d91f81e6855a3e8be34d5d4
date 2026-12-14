@@ -1,0 +1,165 @@
+renderer/rich/src/data/site-model.json
+  s_d9d8e12c7ad680::t_73f11497b808ba 1-8
+.github/workflows/render.yml
+  s_d9d8e12c7ad680::t_8e1903ddb98ecd 58-64
+  s_d9d8e12c7ad680::t_086e8e14ea6857 1-57,65-180
+renderer/rich/package.json
+  s_d9d8e12c7ad680::t_400ce2ac87f473 1-11
+src/site_model.rs
+  s_d9d8e12c7ad680::t_aa942d674c5b4f 199,211
+  s_d9d8e12c7ad680::t_859fbd9e16279b 129-136
+  s_d9d8e12c7ad680::t_52bfe1351bd9d6 1,4,29,104,142
+  s_d9d8e12c7ad680::t_05cbef5e2f6eaa 2-3,7-28,30-103,105-122,124-128,137-141,143-156,161-198,200-210,212-260,267-271,277-278,284-285,300-303,307-331,333
+  s_d9d8e12c7ad680::t_d637297b2a6831 5,332
+  s_d9d8e12c7ad680::t_38f7c448bf6d26 286-291
+  s_d9d8e12c7ad680::t_3443596c18e3cc 6,123,157-160,261-266,272-276,279-283,304-306
+  s_d9d8e12c7ad680::t_38606a02b81773 292-299
+README.md
+  s_d9d8e12c7ad680::t_4d450ede56b442 3,9-12,15,17,49,52-65,68,70,72,80
+docs/adr/0008-generate-rss-once-in-render.md
+  s_d9d8e12c7ad680::t_b4a2e240ca9125 1-7
+src/report.rs
+  s_d9d8e12c7ad680::t_dd99f0acc1178c 56-57,62-86,89-155,176,186-205
+  s_d9d8e12c7ad680::t_3443596c18e3cc 87-88
+  s_d9d8e12c7ad680::t_b01c7542ebcbb2 206
+renderer/rich/src/pages/[...slug].astro
+  s_d9d8e12c7ad680::t_138b87ee2431c7 4,36,39,52-53
+  s_d9d8e12c7ad680::t_ce300d58bb85ad 14,20
+  s_d9d8e12c7ad680::t_f9a9f0cafbc540 1-3,5-13,15-19,21-35,37-38,40-51,54-63
+docs/adr/0002-separate-collection-and-rendering-workflows.md
+  s_d9d8e12c7ad680::t_5fc0de699d5fa6 1-7
+renderer/rich/astro.config.mjs
+  s_d9d8e12c7ad680::t_f9a9f0cafbc540 1-3,6-7,13-14
+  s_d9d8e12c7ad680::t_969694c8314b80 4-5,8-9
+  s_d9d8e12c7ad680::t_138b87ee2431c7 10-12
+docs/adr/0005-full-hash-entry-ids.md
+  s_d9d8e12c7ad680::t_2482553a726153 1-7
+renderer/rich/src/pages/index.astro
+  s_d9d8e12c7ad680::t_138b87ee2431c7 4,9,18,20-22,28-29,34-45
+  s_d9d8e12c7ad680::t_f9a9f0cafbc540 1-3,5-8,10-17,19,23-27,30-33,46-50
+src/state.rs
+  s_d9d8e12c7ad680::t_d637297b2a6831 33-36
+docs/adr/0006-provide-plain-and-rich-web-renderers.md
+  s_d9d8e12c7ad680::t_b4a2e240ca9125 1-7
+schemas/site-model/v1.schema.json
+  s_d9d8e12c7ad680::t_38606a02b81773 1-101
+GLOSSARY.md
+  s_d9d8e12c7ad680::t_9f8738855faa17 31-42,44-45
+  s_d9d8e12c7ad680::t_1e13ce60c9eda8 54-58,78-82
+  s_d9d8e12c7ad680::t_b4a2e240ca9125 84-93
+  s_d9d8e12c7ad680::t_6c44e838121f70 43
+  s_d9d8e12c7ad680::t_5fc0de699d5fa6 66-77,83,94-102
+renderer/rich/src/layouts/Site.astro
+  s_d9d8e12c7ad680::t_f9a9f0cafbc540 1-78
+src/main.rs
+  s_d9d8e12c7ad680::t_3443596c18e3cc 123,180-183,202-204,207,285
+  s_d9d8e12c7ad680::t_f3e8192eb171e7 129-133,157-161,197-200,249
+  s_d9d8e12c7ad680::t_6f7dc313dcb76b 184-185,188,196,205-206
+  s_d9d8e12c7ad680::t_a40f53d1a23345 89-90,186
+  s_d9d8e12c7ad680::t_c44fe1f49fa2a3 9,19,24-25,30,40-43,62-88,91-110,116-117,122,124-128,134-156,162-164,168-169,178,187,189-195,201,208-216,218-248,274-284,286-297,301-322,324-329,332,351
+  s_d9d8e12c7ad680::t_8e69dd8402a9ad 179
+  s_d9d8e12c7ad680::t_075e27adf640fd 250-254
+.github/workflows/collect.yml
+  s_d9d8e12c7ad680::t_91b676c8f741fe 6,15,65-70,81,84-85,87,93-94,99,103-105,121,123-124,128-129
+src/site.rs
+  s_d9d8e12c7ad680::t_5a54aae99f35c8 1-2,5,14,17,23-27,31-36,38-49,145-151,153,155,157-158,160-161,163-167,169,171-174,185-189,192-193,195-254,256-257,259,263,273-279,283,291-293,295-331,337-354
+  s_d9d8e12c7ad680::t_a40f53d1a23345 50-69,71-80,86-88,99-101,105-115,119-144
+  s_d9d8e12c7ad680::t_38f7c448bf6d26 70,81-85,89-98,102-104,116-118
+  s_d9d8e12c7ad680::t_3443596c18e3cc 294,332-336
+  s_d9d8e12c7ad680::t_52bfe1351bd9d6 13,181
+docs/adr/0004-per-entry-pages-with-date-indexes.md
+  s_d9d8e12c7ad680::t_9f8738855faa17 1-7
+docs/adr/0007-use-prerendered-astro-for-rich-renderer.md
+  s_d9d8e12c7ad680::t_b4a2e240ca9125 1-7
+renderer/rich/src/lib/html.ts
+  s_d9d8e12c7ad680::t_138b87ee2431c7 1-8
+docs/adr/0003-versioned-site-model-contract.md
+  s_d9d8e12c7ad680::t_1e13ce60c9eda8 1-7
+tests/cli.rs
+  s_d9d8e12c7ad680::t_509e4eb1be3176 476,478,480-484
+  s_d9d8e12c7ad680::t_863075618f5926 213,282
+  s_d9d8e12c7ad680::t_1305a132eccb93 181-183
+  s_d9d8e12c7ad680::t_fce2119645bf3e 134,136-137,148-172,174-180,184-212,215,217-220
+  s_d9d8e12c7ad680::t_5ad4c2a5a34dc2 133,173,214,261-262
+  s_d9d8e12c7ad680::t_ad21241aa29353 216,221,280-281,472-475,477,479,485-493
+  s_d9d8e12c7ad680::t_43d32ebd9fa802 222
+  s_d9d8e12c7ad680::t_0278ec150f8229 494
+.gitignore
+  s_d9d8e12c7ad680::t_4d450ede56b442 5-6
+  s_d9d8e12c7ad680::t_73f11497b808ba 7-10
+renderer/rich/src/styles/global.css
+  s_d9d8e12c7ad680::t_138b87ee2431c7 174-201
+  s_d9d8e12c7ad680::t_9fcf00428dfb4d 90,123-132
+  s_d9d8e12c7ad680::t_f9a9f0cafbc540 1-89,91-122,133-173,202-205
+Cargo.toml
+  s_d9d8e12c7ad680::t_d637297b2a6831 23
+Cargo.lock
+  s_d9d8e12c7ad680::t_b507322de7e629 1653,1853-1863
+renderer/rich/package-lock.json
+  s_d9d8e12c7ad680::t_4a0a084a55b79b 1-4120
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "d7b32925a86a35374d91f81e6855a3e8be34d5d4",
+  "prompts": {},
+  "sessions": {
+    "s_d9d8e12c7ad680": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26411-cf16-7de3-b8e0-7cd06208ad7f",
+        "model": "zcode/GLM-5.3-Flash"
+      },
+      "human_author": "victorchu <victorchu0610@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_05cbef5e2f6eaa": 61,
+    "t_0611cde74a0c0d": 55,
+    "t_075e27adf640fd": 61,
+    "t_086e8e14ea6857": 61,
+    "t_1305a132eccb93": 61,
+    "t_138b87ee2431c7": 61,
+    "t_1e13ce60c9eda8": 54,
+    "t_22c0ff3567759d": 61,
+    "t_2482553a726153": 58,
+    "t_304cb61a2ee819": 61,
+    "t_3443596c18e3cc": 61,
+    "t_38606a02b81773": 61,
+    "t_38f7c448bf6d26": 61,
+    "t_400ce2ac87f473": 61,
+    "t_4d450ede56b442": 61,
+    "t_509e4eb1be3176": 61,
+    "t_52bfe1351bd9d6": 61,
+    "t_5a54aae99f35c8": 61,
+    "t_5ad4c2a5a34dc2": 61,
+    "t_5fc0de699d5fa6": 52,
+    "t_6c44e838121f70": 57,
+    "t_6f7dc313dcb76b": 61,
+    "t_73097ed3ee4904": 61,
+    "t_73f11497b808ba": 61,
+    "t_859fbd9e16279b": 61,
+    "t_863075618f5926": 61,
+    "t_8c7710057f3230": 61,
+    "t_8e1903ddb98ecd": 61,
+    "t_8e69dd8402a9ad": 61,
+    "t_91b676c8f741fe": 61,
+    "t_969694c8314b80": 61,
+    "t_9f8738855faa17": 57,
+    "t_9fcf00428dfb4d": 61,
+    "t_a40f53d1a23345": 61,
+    "t_aa4b5dd3fd6521": 61,
+    "t_aa942d674c5b4f": 61,
+    "t_ad21241aa29353": 61,
+    "t_b4a2e240ca9125": 60,
+    "t_baf679f3efc00d": 61,
+    "t_c44fe1f49fa2a3": 61,
+    "t_ce300d58bb85ad": 61,
+    "t_d637297b2a6831": 61,
+    "t_dbc436068e2827": 61,
+    "t_dd99f0acc1178c": 61,
+    "t_f3e8192eb171e7": 61,
+    "t_f9a9f0cafbc540": 61,
+    "t_fce2119645bf3e": 61
+  }
+}
