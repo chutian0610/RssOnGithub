@@ -1,0 +1,20 @@
+:root {
+  color-scheme: light;
+  color: #222b35;
+  background: #edf2f6;
+  font: 1rem/1.65 "Avenir Next", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+body { margin: 0; }
+main { width: min(40rem, calc(100% - 2.5rem)); margin: 3rem auto; }
+h1 { margin: 0 0 1.2rem; font-size: clamp(2rem, 7vw, 3.3rem); line-height: 1.2; }
+h2 { margin: 0; font-size: 1.2rem; line-height: 1.45; }
+a { color: #1e5870; text-underline-offset: 0.16em; overflow-wrap: anywhere; }
+a:hover { color: #0b3648; }
+a:focus-visible { outline: 2px solid #1e5870; outline-offset: 3px; }
+ul { list-style: none; padding: 0; }
+.feeds { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; margin-bottom: 2rem; }
+.dates li, .articles li { border-top: 1px solid #b7c9d3; padding: 0.85rem 0; }
+.dates li { display: flex; justify-content: space-between; }
+.dates span, .source, .count { color: #435c69; }
+.source { margin: 0 0 0.25rem; font-size: 0.88rem; }
+.articles li p:last-child { margin: 0.35rem 0 0; }

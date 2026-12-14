@@ -1,0 +1,11 @@
+timezone: Asia/Shanghai
+sources:
+  - id: plantegg
+    title: plantegg
+    url: https://plantegg.github.io/archives/
+    mode: http
+    selectors:
+      item: article
+      title: .post-title-link
+      link: .post-title-link
+      date: 'time[itemprop="dateCreated"]'

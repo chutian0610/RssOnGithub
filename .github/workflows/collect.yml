@@ -1,0 +1,106 @@
+name: Collect articles
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish to GitHub Pages
+        type: boolean
+        default: false
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: rssongithub-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Restore article history
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run_id=$(gh api --paginate --slurp --method GET \
+            "repos/$GITHUB_REPOSITORY/actions/artifacts" \
+            -f name=rssongithub-state -F per_page=100 |
+            jq -r '[.[].artifacts[]
+              | select(.expired == false
+                and .workflow_run.head_branch == env.GITHUB_REF_NAME
+                and (.workflow_run.head_repository_id | tostring) == env.GITHUB_REPOSITORY_ID)]
+              | max_by(.created_at) | .workflow_run.id // empty')
+          if [[ -n "$run_id" ]]; then
+            gh run download "$run_id" --name rssongithub-state
+            test -s state.json
+            echo "Restored article history from run $run_id"
+          else
+            echo "No retained article history on this branch"
+          fi
+
+      - name: Cache Cargo build inputs
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: rssongithub-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock', 'src/**') }}
+          restore-keys: |
+            rssongithub-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Build Rust CLI
+        run: time cargo build --locked --release
+
+      - name: Collect articles
+        run: ./target/release/rssongithub run
+
+      - name: Save article history
+        uses: actions/upload-artifact@v7
+        with:
+          name: rssongithub-state
+          path: state.json
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 90
+
+      - name: Save RSS and reading pages
+        uses: actions/upload-artifact@v7
+        with:
+          name: rssongithub-site
+          path: public
+          if-no-files-found: error
+          overwrite: true
+
+      - name: Package GitHub Pages
+        if: inputs.publish
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: public
+
+  deploy:
+    if: inputs.publish
+    needs: collect
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
