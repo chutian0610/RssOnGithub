@@ -3,12 +3,7 @@ name: Collect articles
 on:
   schedule:
     - cron: '30 0 * * *'
-  workflow_dispatch:
-    inputs:
-      publish:
-        description: Publish to GitHub Pages
-        type: boolean
-        default: false
+  workflow_dispatch: {}
 
 permissions: {}
 
@@ -17,7 +12,7 @@ defaults:
     shell: bash
 
 concurrency:
-  group: rssongithub-${{ github.ref }}
+  group: rssongithub-collect-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -67,7 +62,12 @@ jobs:
         run: time cargo build --locked --release
 
       - name: Collect articles
-        run: ./target/release/rssongithub run --report run.json
+        env:
+          COLLECTION_RUN_ID: ${{ github.run_id }}
+        run: |
+          ./target/release/rssongithub collect \
+            --collection-run-id "$COLLECTION_RUN_ID" \
+            --report collection.json
 
       - name: Save article history
         uses: actions/upload-artifact@v7
@@ -78,38 +78,31 @@ jobs:
           overwrite: true
           retention-days: 90
 
-      - name: Save RSS and reading pages
+      - name: Save rendering contract
         uses: actions/upload-artifact@v7
         with:
-          name: rssongithub-site
-          path: public
+          name: rssongithub-site-model-${{ github.run_id }}
+          path: site-model.json
           if-no-files-found: error
-          overwrite: true
-
-      - name: Package GitHub Pages
-        if: inputs.publish || github.event_name == 'schedule'
-        uses: actions/upload-pages-artifact@v4
-        with:
-          path: public
+          retention-days: 90
 
       - name: Summarize collection
         if: ${{ !cancelled() }}
         continue-on-error: true
         run: |
-          if [[ ! -s run.json ]]; then
-            printf '%s\n' '## 抓取报告' '' '本次运行未生成报告，请查看失败步骤的日志。' >> "$GITHUB_STEP_SUMMARY"
+          if [[ ! -s collection.json ]]; then
+            printf '%s\n' '## 采集报告' '' '本次运行未生成报告，请查看失败步骤的日志。' >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           jq -r '
             def excerpt: gsub("[[:space:]]+"; " ") | .[0:300] | @html;
-            "## 抓取报告",
+            "## 采集报告",
             "",
             "结果 **\(.status)**，总耗时 \(.elapsed_ms) ms",
             "",
-            (if .output then
-              "生成 \(.output.feeds) 份 RSS、\(.output.daily_pages) 个日期页，耗时 \(.output.elapsed_ms) ms。"
-              + (if .output.state_saved then " 已保存文章历史。" else " 文章历史保存失败。" end)
-            else "本次未完成产物生成。" end),
+            (if .model_saved then
+              "已保存渲染契约和文章历史。"
+            else "未保存渲染契约，渲染 workflow 不会运行。" end),
             (if .error then "", "<pre>\(.error | excerpt)</pre>" else empty end),
             (if (.sources | length) > 0 then
               "",
@@ -125,29 +118,14 @@ jobs:
               (.sources[] | select(.error != null) | "\(.id) — \(.error | excerpt)"),
               "</pre>"
             else empty end)
-          ' run.json >> "$GITHUB_STEP_SUMMARY"
+          ' collection.json >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Save run report
-        if: ${{ !cancelled() && hashFiles('run.json') != '' }}
+      - name: Save collection report
+        if: ${{ !cancelled() && hashFiles('collection.json') != '' }}
         continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
-          name: rssongithub-run-report-${{ github.run_attempt }}
-          path: run.json
+          name: rssongithub-collection-report-${{ github.run_attempt }}
+          path: collection.json
           if-no-files-found: error
           retention-days: 90
-
-  deploy:
-    if: inputs.publish || github.event_name == 'schedule'
-    needs: collect
-    runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4

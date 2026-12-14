@@ -1,0 +1,78 @@
+---
+import { ClientRouter } from 'astro:transitions';
+import '../styles/global.css';
+
+interface Props {
+  title: string;
+  base: string;
+  body: string;
+}
+
+const { title, base, body } = Astro.props;
+---
+
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title} | RssOnGithub</title>
+    <ClientRouter />
+  </head>
+  <body>
+    <div class="progress" aria-hidden="true"></div>
+    <main>
+      <Fragment set:html={body} />
+    </main>
+    <button class="to-top" type="button">回顶部</button>
+    <script>
+      const root = document.documentElement;
+      const storedTheme = localStorage.getItem('rssongithub-theme');
+      if (storedTheme === 'dark' || storedTheme === 'light') {
+        root.classList.toggle('theme-dark', storedTheme === 'dark');
+      }
+
+      const themeToggle = document.createElement('button');
+      themeToggle.type = 'button';
+      themeToggle.className = 'theme-toggle';
+      themeToggle.textContent = root.classList.contains('theme-dark') ? '浅色' : '深色';
+      const controls = document.querySelector('.controls');
+      if (controls) {
+        controls.append(themeToggle);
+      } else {
+        themeToggle.classList.add('to-top');
+        document.body.append(themeToggle);
+      }
+
+      themeToggle.addEventListener('click', () => {
+        const dark = root.classList.toggle('theme-dark');
+        localStorage.setItem('rssongithub-theme', dark ? 'dark' : 'light');
+        themeToggle.textContent = dark ? '浅色' : '深色';
+      });
+
+      const buttons = [...document.querySelectorAll<HTMLButtonElement>('[data-source-filter]')];
+      const cards = [...document.querySelectorAll<HTMLElement>('[data-source]')];
+      buttons.forEach((button) => {
+        button.addEventListener('click', () => {
+          const source = button.dataset.sourceFilter;
+          buttons.forEach((item) => item.classList.toggle('active', item === button));
+          cards.forEach((card) => {
+            card.classList.toggle('hidden', source !== 'all' && card.dataset.source !== source);
+          });
+        });
+      });
+
+      const progress = document.querySelector('.progress');
+      const toTop = document.querySelector('.to-top');
+      const updateScroll = () => {
+        const maximum = document.documentElement.scrollHeight - window.innerHeight;
+        const ratio = maximum > 0 ? window.scrollY / maximum : 0;
+        if (progress) progress.style.width = `${ratio * 100}%`;
+        toTop?.classList.toggle('visible', window.scrollY > 400);
+      };
+      updateScroll();
+      window.addEventListener('scroll', updateScroll, { passive: true });
+      toTop?.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+    </script>
+  </body>
+</html>

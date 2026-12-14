@@ -1,0 +1,180 @@
+name: Render site
+
+on:
+  workflow_run:
+    workflows:
+      - Collect articles
+    types:
+      - completed
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      collection_run_id:
+        description: Collection run ID (empty uses the latest successful main run)
+        required: false
+        type: string
+      renderer:
+        description: Web renderer
+        required: true
+        type: choice
+        default: plain
+        options:
+          - plain
+          - rich
+      publish:
+        description: Publish the rendered site
+        required: true
+        type: boolean
+        default: true
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: rssongithub-render-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  render:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      actions: read
+      contents: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      INPUT_COLLECTION_RUN_ID: ${{ inputs.collection_run_id }}
+      EVENT_COLLECTION_RUN_ID: ${{ github.event.workflow_run.id }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: renderer/rich/package-lock.json
+
+      - name: Select collection artifact
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_run" ]]; then
+            run_id="$EVENT_COLLECTION_RUN_ID"
+          elif [[ -n "$INPUT_COLLECTION_RUN_ID" ]]; then
+            [[ "$INPUT_COLLECTION_RUN_ID" =~ ^[0-9]+$ ]] || {
+              echo "collection_run_id must be a GitHub Actions run ID" >&2
+              exit 1
+            }
+            run_id="$INPUT_COLLECTION_RUN_ID"
+          else
+            run_id=$(gh run list \
+              --workflow collect.yml \
+              --branch main \
+              --status success \
+              --limit 1 \
+              --json databaseId \
+              --jq '.[0].databaseId // empty')
+          fi
+          if [[ -z "$run_id" ]]; then
+            echo "No successful collection run was found" >&2
+            exit 1
+          fi
+          echo "RUN_ID=$run_id" >> "$GITHUB_ENV"
+          echo "SITE_MODEL_ARTIFACT=rssongithub-site-model-$run_id" >> "$GITHUB_ENV"
+
+      - name: Download rendering contract
+        run: |
+          gh run download "$RUN_ID" --name "$SITE_MODEL_ARTIFACT"
+          test -s site-model.json
+          test "$(jq -r '.collection_run_id // empty' site-model.json)" = "$RUN_ID"
+
+      - name: Cache Cargo build inputs
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: rssongithub-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock', 'src/**') }}
+          restore-keys: |
+            rssongithub-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Build Rust CLI
+        run: time cargo build --locked --release
+
+      - name: Render site
+        env:
+          RENDERER: ${{ inputs.renderer || 'plain' }}
+        run: |
+          ./target/release/rssongithub render \
+            --site-model site-model.json \
+            --out public \
+            --renderer "$RENDERER" \
+            --report render.json
+          test -s public/index.html
+          find public/feeds -maxdepth 1 -type f -name '*.xml' | while read -r feed; do
+            xmllint --noout "$feed"
+          done
+
+      - name: Save rendered site
+        uses: actions/upload-artifact@v7
+        with:
+          name: rssongithub-site-${{ github.run_id }}
+          path: public
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Summarize rendering
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: |
+          if [[ ! -s render.json ]]; then
+            printf '%s\n' '## 渲染报告' '' '本次运行未生成报告，请查看失败步骤的日志。' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          jq -r '
+            def excerpt: gsub("[[:space:]]+"; " ") | .[0:300] | @html;
+            "## 渲染报告",
+            "",
+            "结果 **\(.status)**，渲染器 **\(.renderer)**，契约版本 \(.schema_version_input)。",
+            "",
+            "条目 \(.entries)，条目页 \(.entry_pages)，日期索引 \(.date_indexes)，RSS \(.feeds)。渲染不修改文章历史。",
+            (if .error then "", "<pre>\(.error | excerpt)</pre>" else empty end)
+          ' render.json >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Save render report
+        if: ${{ !cancelled() && hashFiles('render.json') != '' }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: rssongithub-render-report-${{ github.run_attempt }}
+          path: render.json
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Package GitHub Pages
+        if: github.event_name == 'workflow_run' || inputs.publish == true
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: public
+
+  deploy:
+    if: github.event_name == 'workflow_run' || inputs.publish == true
+    needs: render
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

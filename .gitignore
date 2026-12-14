@@ -2,3 +2,9 @@
 /public/
 /state.json
 /run.json
+.DS_Store
+/paseo.json
+/node_modules/
+renderer/rich/node_modules/
+renderer/rich/dist/
+renderer/rich/.astro/

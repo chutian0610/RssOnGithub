@@ -1,0 +1,63 @@
+---
+import Site from '../layouts/Site.astro';
+import model from '../data/site-model.json';
+import { escapeHtml } from '../lib/html';
+
+const sourceTitle = new Map(model.sources.map((source) => [source.id, source.title]));
+const findEntry = (reference: { source_id: string; entry_id: string }) => model.entries.find(
+  (entry) => entry.source_id === reference.source_id && entry.entry_id === reference.entry_id,
+);
+
+export function getStaticPaths() {
+  return [
+    ...model.entries.map((entry) => ({
+      params: { slug: `entries/${entry.source_id}/${entry.entry_id}` },
+      props: { kind: 'entry', entry },
+    })),
+    ...model.archive.flatMap((year) =>
+      year.months.flatMap((month) =>
+        month.days.map((day) => ({
+          params: { slug: `daily/${day.date}` },
+          props: { kind: 'date', day },
+        })),
+      ),
+    ),
+  ];
+}
+
+const { kind, entry, day } = Astro.props;
+let body: string;
+let title: string;
+
+if (kind === 'entry') {
+  title = entry.title;
+  body = `
+    <div class="shell"><article class="entry">
+      <header><p class="meta"><span>${escapeHtml(sourceTitle.get(entry.source_id))}</span><time datetime="${entry.archive_date}">${entry.archive_date}</time></p><h1>${escapeHtml(entry.title)}</h1></header>
+      ${entry.summary_html ?? ''}
+      <div class="article-body">${entry.content_html ?? ''}</div>
+      <p><a href="${escapeHtml(entry.url)}" rel="noopener noreferrer">阅读原文</a></p>
+      <p><a href="../../index.html">全部日期</a></p>
+    </article></div>
+  `;
+} else {
+  const entries = day.entry_refs.map(findEntry).filter(Boolean);
+  title = day.date;
+  body = `
+    <div class="shell"><section class="index">
+      <header><p class="meta"><a href="../index.html">全部日期</a></p><h1>${day.date}</h1><p class="meta">${day.count} 篇</p></header>
+      <div class="card-grid">
+        ${entries.map((item) => `
+          <article class="card" data-source="${item.source_id}">
+            <p class="meta"><span>${escapeHtml(sourceTitle.get(item.source_id))}</span><time datetime="${item.archive_date}">${item.archive_date}</time></p>
+            <h2><a href="../entries/${escapeHtml(item.source_id)}/${escapeHtml(item.entry_id)}.html">${escapeHtml(item.title)}</a></h2>
+            <div class="excerpt">${item.summary_html ?? ''}</div>
+          </article>
+        `).join('')}
+      </div>
+    </section></div>
+  `;
+}
+---
+
+<Site title={title} base="" body={body} />

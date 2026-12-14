@@ -1,117 +1,266 @@
-use std::{collections::BTreeMap, fmt::Write as _, path::Path};
+use std::fmt::Write as _;
+use std::path::Path;
 
 use anyhow::Result;
-use chrono::{Datelike, NaiveDate};
+use chrono::{Datelike, NaiveDate, Utc};
 use html_escape::{encode_double_quoted_attribute, encode_text};
 use rss::{ChannelBuilder, Guid, ItemBuilder};
-use serde::Serialize;
 
 use crate::{
     config::Config,
     extract::xml_text,
     file::write_file,
-    state::{Record, State},
+    site_model::{ArchiveYear, SiteModel, SiteModelEntry},
+    state::State,
 };
 
-#[derive(Serialize)]
+#[derive(Clone, Copy)]
 pub struct GeneratedSite {
     pub feeds: usize,
     pub daily_pages: usize,
 }
 
-struct DailyArticle<'a> {
-    source: &'a str,
-    url: &'a str,
-    record: &'a Record,
-    content: Option<&'a str>,
+#[derive(Clone, Copy)]
+pub struct RenderedSite {
+    pub feeds: usize,
+    pub entry_pages: usize,
+    pub date_indexes: usize,
 }
 
 pub fn render(config: &Config, state: &State, out: &Path) -> Result<GeneratedSite> {
-    let mut daily = BTreeMap::<NaiveDate, Vec<DailyArticle>>::new();
-    let mut feeds = 0;
+    let model = SiteModel::build(config, state, None, Utc::now());
+    render_plain(&model, out).map(|site| GeneratedSite {
+        feeds: site.feeds,
+        daily_pages: site.date_indexes,
+    })
+}
 
-    for source in &config.sources {
-        let Some(records) = state.records(&source.id) else {
-            continue;
-        };
-        let mut entries: Vec<_> = records.iter().collect();
-        entries.sort_by_key(|(url, record)| (std::cmp::Reverse(record.date()), *url));
-        let include_content = source.detail.is_some();
-        let items = entries
+pub fn render_plain(model: &SiteModel, out: &Path) -> Result<RenderedSite> {
+    let feeds = render_feeds(model, out)?;
+    let entry_pages = render_entries(model, out)?;
+    let date_indexes = render_date_indexes(model, out)?;
+    render_home(model, out)?;
+    write_file(&out.join("site.css"), include_bytes!("site.css"), 0o644)?;
+
+    Ok(RenderedSite {
+        feeds,
+        entry_pages,
+        date_indexes,
+    })
+}
+
+pub fn render_rich(model: &SiteModel, out: &Path, renderer_root: &Path) -> Result<RenderedSite> {
+    let feeds = render_feeds(model, out)?;
+    rich::render(model, out, renderer_root)?;
+    let entry_pages = model.entries.len();
+    let date_indexes = model
+        .archive
+        .iter()
+        .flat_map(|year| year.months.iter())
+        .flat_map(|month| month.days.iter())
+        .count();
+    Ok(RenderedSite {
+        feeds,
+        entry_pages,
+        date_indexes,
+    })
+}
+
+mod rich {
+    use std::{fs, path::Path, process::Command};
+
+    use anyhow::{Context, Result};
+
+    use super::SiteModel;
+
+    pub(super) fn render(model: &SiteModel, out: &Path, renderer_root: &Path) -> Result<()> {
+        let build_root = tempfile::tempdir().context("create rich renderer build directory")?;
+        copy_tree(renderer_root, build_root.path())
+            .with_context(|| format!("copy rich renderer from {}", renderer_root.display()))?;
+        let model_path = build_root.path().join("src/data/site-model.json");
+        fs::create_dir_all(
+            model_path
+                .parent()
+                .context("rich renderer data directory")?,
+        )?;
+        fs::write(&model_path, serde_json::to_vec_pretty(model)?)
+            .with_context(|| format!("write {}", model_path.display()))?;
+
+        run_command(
+            &mut {
+                let mut command = Command::new("npm");
+                command
+                    .args(["ci", "--ignore-scripts"])
+                    .current_dir(build_root.path());
+                command
+            },
+            "install rich renderer dependencies",
+        )?;
+        run_command(
+            &mut {
+                let mut command = Command::new("npm");
+                command
+                    .args(["run", "build"])
+                    .current_dir(build_root.path());
+                command
+            },
+            "build rich renderer",
+        )?;
+
+        copy_tree(&build_root.path().join("dist"), out)
+            .context("copy rich renderer build output")?;
+        Ok(())
+    }
+
+    fn run_command(command: &mut Command, description: &'static str) -> Result<()> {
+        let output = command
+            .output()
+            .context(format!("{description} with npm"))?;
+        if output.status.success() {
+            return Ok(());
+        }
+        let mut message = String::from_utf8_lossy(&output.stdout).into_owned();
+        message.push_str(&String::from_utf8_lossy(&output.stderr));
+        anyhow::bail!("{description} failed: {message}")
+    }
+
+    fn copy_tree(source: &Path, target: &Path) -> Result<()> {
+        fs::create_dir_all(target)?;
+        for entry in fs::read_dir(source)? {
+            let entry = entry?;
+            let source_path = entry.path();
+            let target_path = target.join(entry.file_name());
+            if source_path.is_dir() {
+                let name = entry.file_name();
+                if name == "node_modules" || name == "dist" || name == ".astro" {
+                    continue;
+                }
+                copy_tree(&source_path, &target_path)?;
+            } else {
+                fs::copy(&source_path, &target_path)?;
+            }
+        }
+        Ok(())
+    }
+}
+
+fn render_feeds(model: &SiteModel, out: &Path) -> Result<usize> {
+    let mut feeds = 0;
+    for source in &model.sources {
+        let items = model
+            .entries
             .iter()
+            .filter(|entry| entry.source_id == source.id)
             .take(100)
-            .map(|(url, record)| {
+            .map(|entry| {
                 ItemBuilder::default()
-                    .title(xml_text(&record.title))
-                    .link((*url).clone())
+                    .title(xml_text(&entry.title))
+                    .link(entry.url.clone())
                     .guid(Guid {
-                        value: (*url).clone(),
-                        permalink: true,
+                        value: entry.entry_id.clone(),
+                        permalink: false,
                     })
-                    .pub_date(record.date().to_rfc2822())
-                    .description(
-                        record
-                            .summary
-                            .as_deref()
-                            .map(|text| encode_text(&xml_text(text)).into_owned()),
+                    .pub_date(
+                        entry
+                            .published_at
+                            .unwrap_or(entry.first_seen_at)
+                            .to_rfc2822(),
                     )
+                    .description(entry.summary_html.clone())
                     .content(
-                        record
-                            .content
-                            .as_deref()
-                            .filter(|_| include_content)
-                            .map(xml_text),
+                        entry
+                            .content_html
+                            .clone()
+                            .filter(|_| source.content_enabled),
                     )
                     .build()
             })
             .collect::<Vec<_>>();
         let channel = ChannelBuilder::default()
             .title(xml_text(&source.title))
-            .link(source.url.as_str())
+            .link(source.url.clone())
             .description(format!("{} 的文章更新", xml_text(&source.title)))
             .items(items)
             .build();
-        let feed_path = format!("feeds/{}.xml", source.id);
-        write_file(&out.join(&feed_path), channel.to_string().as_bytes(), 0o644)?;
+        write_file(
+            &out.join(format!("feeds/{}.xml", source.id)),
+            channel.to_string().as_bytes(),
+            0o644,
+        )?;
         feeds += 1;
-        for (url, record) in entries {
-            let day = record.date().with_timezone(&config.timezone).date_naive();
-            daily.entry(day).or_default().push(DailyArticle {
-                source: &source.title,
-                url,
-                record,
-                content: record.content.as_deref().filter(|_| include_content),
-            });
+    }
+    Ok(feeds)
+}
+
+fn render_entries(model: &SiteModel, out: &Path) -> Result<usize> {
+    for entry in &model.entries {
+        let source = model
+            .source(&entry.source_id)
+            .expect("site model validates entry sources");
+        let body = format!(
+            "<header class=\"page-head\"><nav aria-label=\"页面导航\"><a href=\"../../index.html\">全部日期</a></nav><h1>{}</h1><p class=\"meta\"><span>{}</span><time datetime=\"{}\">{}</time></p></header><article class=\"entry-page\">{}{}<p class=\"original-link\"><a href=\"{}\">阅读原文</a></p></article>",
+            encode_text(&entry.title),
+            encode_text(&source.title),
+            entry.archive_date,
+            format_date(entry.archive_date),
+            entry
+                .summary_html
+                .as_deref()
+                .map(|summary| format!("<div class=\"entry-summary\">{summary}</div>"))
+                .unwrap_or_default(),
+            entry
+                .content_html
+                .as_deref()
+                .map(|content| format!("<div class=\"article-body\">{content}</div>"))
+                .unwrap_or_default(),
+            encode_double_quoted_attribute(&entry.url),
+        );
+        write_file(
+            &out.join(relative_entry_path(entry)),
+            page(&entry.title, &body, "../../").as_bytes(),
+            0o644,
+        )?;
+    }
+    Ok(model.entries.len())
+}
+
+fn render_date_indexes(model: &SiteModel, out: &Path) -> Result<usize> {
+    let mut indexes = 0;
+    for year in &model.archive {
+        for month in &year.months {
+            for day in &month.days {
+                let mut body = format!(
+                    "<header class=\"page-head\"><nav aria-label=\"页面导航\"><a href=\"../../index.html\">全部日期</a></nav><h1><time datetime=\"{}\">{}</time></h1><p class=\"count\">{} 篇</p></header><ol class=\"articles\">",
+                    day.date,
+                    format_date(day.date),
+                    day.count
+                );
+                for reference in &day.entry_refs {
+                    let entry = model
+                        .entry(reference)
+                        .expect("archive references must match model entries");
+                    body.push_str("<li>");
+                    write_entry_summary(&mut body, model, entry, "../");
+                    body.push_str("</li>");
+                }
+                body.push_str("</ol>");
+                write_file(
+                    &out.join(format!("daily/{}.html", day.date)),
+                    page(&format_date(day.date), &body, "../").as_bytes(),
+                    0o644,
+                )?;
+                indexes += 1;
+            }
         }
     }
+    Ok(indexes)
+}
 
-    let mut latest = daily
-        .iter()
-        .flat_map(|(day, articles)| articles.iter().map(move |article| (*day, article)))
-        .collect::<Vec<_>>();
-    latest.sort_by_key(|(_day, article)| {
-        (
-            std::cmp::Reverse(article.record.date()),
-            article.source,
-            article.url,
-        )
-    });
-    latest.truncate(10);
-
-    let mut archive = BTreeMap::<i32, BTreeMap<u32, Vec<(NaiveDate, usize)>>>::new();
-    for (day, articles) in &daily {
-        archive
-            .entry(day.year())
-            .or_default()
-            .entry(day.month())
-            .or_default()
-            .push((*day, articles.len()));
-    }
-
+fn render_home(model: &SiteModel, out: &Path) -> Result<()> {
     let mut index = String::from(
         "<header class=\"masthead\"><div class=\"brand\"><h1>RssOnGithub</h1><p>每天收录可订阅的技术写作</p></div><nav aria-label=\"RSS 订阅\"><ul class=\"feeds\">",
     );
-    for source in &config.sources {
+    for source in &model.sources {
         let feed_path = format!("feeds/{}.xml", source.id);
         let source_text = encode_text(&source.title);
         let source_attribute = encode_double_quoted_attribute(&source.title);
@@ -121,114 +270,88 @@ pub fn render(config: &Config, state: &State, out: &Path) -> Result<GeneratedSit
         )?;
     }
     index.push_str("</ul></nav></header><div class=\"home-layout\"><section aria-labelledby=\"latest-heading\"><h2 id=\"latest-heading\">最新条目</h2><ol class=\"latest\">");
-    for (day, article) in latest {
-        let DailyArticle {
-            source,
-            url,
-            record,
-            content: _,
-        } = article;
-        write!(
-            index,
-            "<li><p class=\"meta\"><span class=\"source\">{}</span><time datetime=\"{day}\">{}</time></p><h3><a href=\"{}\">{}</a></h3>",
-            encode_text(source),
-            format_date(day),
-            encode_double_quoted_attribute(url),
-            encode_text(&record.title)
-        )?;
-        if let Some(summary) = &record.summary {
-            write!(index, "<p class=\"excerpt\">{}</p>", encode_text(summary))?;
-        }
+
+    for reference in &model.latest {
+        let entry = model
+            .entry(reference)
+            .expect("latest references must match model entries");
+        index.push_str("<li>");
+        write_entry_summary(&mut index, model, entry, "");
         index.push_str("</li>");
     }
     index.push_str("</ol></section><section class=\"archive\" aria-labelledby=\"archive-heading\"><h2 id=\"archive-heading\">归档</h2>");
-
-    let newest_year = archive.keys().next_back().copied();
-    for (year, months) in archive.iter().rev() {
-        let article_count = months
-            .values()
-            .map(|days| days.iter().map(|(_, count)| count).sum::<usize>())
-            .sum::<usize>();
-        let open = newest_year == Some(*year);
-        let open_attribute = if open { " open" } else { "" };
-        write!(
-            index,
-            "<details class=\"archive-year\"{open_attribute}><summary><span>{}年</span><span>{} 篇</span></summary><div class=\"archive-months\">",
-            year, article_count
-        )?;
-        for (month, days) in months.iter().rev() {
-            write!(index, "<h3>{}月</h3><ul class=\"archive-days\">", month)?;
-            for (day, count) in days {
-                write!(
-                    index,
-                    "<li><a href=\"daily/{day}.html\"><time datetime=\"{day}\">{}</time><span>{} 篇</span></a></li>",
-                    format_month_day(*day),
-                    count
-                )?;
-            }
-            index.push_str("</ul>");
-        }
-        index.push_str("</div></details>");
-    }
+    render_archive(&mut index, &model.archive);
     index.push_str("</section></div>");
 
-    for (day, articles) in daily.iter_mut().rev() {
-        articles.sort_by_key(|article| {
-            (
-                std::cmp::Reverse(article.record.date()),
-                article.source,
-                article.url,
-            )
-        });
-        let path = format!("daily/{day}.html");
-        let mut body = format!(
-            "<header class=\"page-head\"><nav aria-label=\"页面导航\"><a href=\"../index.html\">全部日期</a></nav><h1><time datetime=\"{day}\">{}</time></h1><p class=\"count\">{} 篇</p></header><ol class=\"articles\">",
-            format_date(*day),
-            articles.len()
-        );
-        for article in articles {
-            let DailyArticle {
-                source,
-                url,
-                record,
-                content,
-            } = article;
-            write!(
-                body,
-                "<li><p class=\"meta\"><span class=\"source\">{}</span><time datetime=\"{day}\">{}</time></p><h2><a href=\"{}\">{}</a></h2>",
-                encode_text(source),
-                format_date(*day),
-                encode_double_quoted_attribute(url),
-                encode_text(&record.title)
-            )?;
-            if let Some(summary) = &record.summary {
-                write!(body, "<p>{}</p>", encode_text(summary))?;
-            }
-            if let Some(content) = content {
-                write!(
-                    body,
-                    "<details><summary>阅读正文</summary><div class=\"article-body\">{content}</div></details>"
-                )?;
-            }
-            body.push_str("</li>");
-        }
-        body.push_str("</ol>");
-        write_file(
-            &out.join(path),
-            page(&day.to_string(), &body, "../").as_bytes(),
-            0o644,
-        )?;
-    }
-    write_file(&out.join("site.css"), include_bytes!("site.css"), 0o644)?;
     write_file(
         &out.join("index.html"),
         page("每日阅读", &index, "").as_bytes(),
         0o644,
     )?;
-    Ok(GeneratedSite {
-        feeds,
-        daily_pages: daily.len(),
-    })
+    Ok(())
+}
+
+fn write_entry_summary(output: &mut String, model: &SiteModel, entry: &SiteModelEntry, base: &str) {
+    let source = model
+        .source(&entry.source_id)
+        .expect("site model validates entry sources");
+    let _ = write!(
+        output,
+        "<p class=\"meta\"><span>{}</span><time datetime=\"{}\">{}</time></p><h3><a href=\"{}\">{}</a></h3>",
+        encode_text(&source.title),
+        entry.archive_date,
+        format_date(entry.archive_date),
+        encode_double_quoted_attribute(&format!("{base}{}", relative_entry_path(entry))),
+        encode_text(&entry.title),
+    );
+    if let Some(summary) = &entry.summary_html {
+        output.push_str(&format!("<div class=\"excerpt\">{summary}</div>"));
+    }
+}
+
+fn render_archive(output: &mut String, archive: &[ArchiveYear]) {
+    let newest_year = archive.first().map(|year| year.year);
+    for year in archive {
+        let entry_count = year
+            .months
+            .iter()
+            .flat_map(|month| month.days.iter())
+            .map(|day| day.count)
+            .sum::<usize>();
+        let open = if newest_year == Some(year.year) {
+            " open"
+        } else {
+            ""
+        };
+        let _ = write!(
+            output,
+            "<details class=\"archive-year\"{open}><summary><span>{}年</span><span>{} 篇</span></summary><div class=\"archive-months\">",
+            year.year, entry_count
+        );
+        for month in &year.months {
+            let _ = write!(
+                output,
+                "<h3>{}月</h3><ul class=\"archive-days\">",
+                month.month
+            );
+            for day in &month.days {
+                let _ = write!(
+                    output,
+                    "<li><a href=\"daily/{}.html\"><time datetime=\"{}\">{}</time><span>{} 篇</span></a></li>",
+                    day.date,
+                    day.date,
+                    format_month_day(day.date),
+                    day.count
+                );
+            }
+            output.push_str("</ul>");
+        }
+        output.push_str("</div></details>");
+    }
+}
+
+fn relative_entry_path(entry: &SiteModelEntry) -> String {
+    format!("entries/{}/{}.html", entry.source_id, entry.entry_id)
 }
 
 fn format_date(day: NaiveDate) -> String {

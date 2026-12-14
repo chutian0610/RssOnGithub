@@ -8,7 +8,6 @@ use crate::{
     collection::CollectionStats,
     config::{Mode, Source},
     file::write_file,
-    site::GeneratedSite,
 };
 
 #[derive(Serialize)]
@@ -54,10 +53,104 @@ enum SourceStatus {
 
 #[derive(Serialize)]
 pub struct OutputReport {
-    #[serde(flatten)]
-    pub site: GeneratedSite,
+    pub feeds: usize,
+    pub daily_pages: usize,
     pub elapsed_ms: u128,
     pub state_saved: bool,
+}
+
+#[derive(Serialize)]
+pub struct CollectReport {
+    schema_version: u8,
+    started_at: DateTime<Utc>,
+    elapsed_ms: u128,
+    status: RunStatus,
+    pub sources: Vec<SourceReport>,
+    pub model_saved: bool,
+    error: Option<String>,
+}
+
+impl CollectReport {
+    pub fn new() -> Self {
+        Self {
+            schema_version: 1,
+            started_at: Utc::now(),
+            elapsed_ms: 0,
+            status: RunStatus::Failed,
+            sources: Vec::new(),
+            model_saved: false,
+            error: None,
+        }
+    }
+
+    pub fn has_non_failed_source(&self) -> bool {
+        self.source_statuses()
+            .any(|status| status != SourceStatus::Failed)
+    }
+
+    pub fn save(mut self, path: &Path, elapsed: Duration, outcome: &Result<()>) -> Result<()> {
+        self.elapsed_ms = elapsed.as_millis();
+        self.status = report_status(&self.sources, outcome, &mut self.error);
+        write_file(path, &serde_json::to_vec_pretty(&self)?, 0o600)
+            .with_context(|| format!("save collection report {}", path.display()))
+    }
+
+    fn source_statuses(&self) -> impl Iterator<Item = SourceStatus> {
+        self.sources.iter().map(|source| source.status)
+    }
+}
+
+#[derive(Serialize)]
+pub struct RenderReport {
+    schema_version: u8,
+    started_at: DateTime<Utc>,
+    elapsed_ms: u128,
+    status: RunStatus,
+    pub renderer: &'static str,
+    pub schema_version_input: u64,
+    pub entries: usize,
+    pub entry_pages: usize,
+    pub date_indexes: usize,
+    pub feeds: usize,
+    pub state_saved: bool,
+    error: Option<String>,
+}
+
+impl RenderReport {
+    pub fn new(renderer: &'static str, schema_version_input: u64, entries: usize) -> Self {
+        Self {
+            schema_version: 1,
+            started_at: Utc::now(),
+            elapsed_ms: 0,
+            status: RunStatus::Failed,
+            renderer,
+            schema_version_input,
+            entries,
+            entry_pages: 0,
+            date_indexes: 0,
+            feeds: 0,
+            state_saved: false,
+            error: None,
+        }
+    }
+
+    pub fn save(
+        mut self,
+        path: &Path,
+        elapsed: Duration,
+        output: Option<crate::site::RenderedSite>,
+        outcome: &Result<()>,
+    ) -> Result<()> {
+        self.elapsed_ms = elapsed.as_millis();
+        self.status = report_status(&[], outcome, &mut self.error);
+        if let Some(site) = output {
+            self.entry_pages = site.entry_pages;
+            self.date_indexes = site.date_indexes;
+            self.feeds = site.feeds;
+        }
+        write_file(path, &serde_json::to_vec_pretty(&self)?, 0o600)
+            .with_context(|| format!("save render report {}", path.display()))
+    }
 }
 
 impl RunReport {
@@ -80,26 +173,34 @@ impl RunReport {
 
     pub fn save(mut self, path: &Path, elapsed: Duration, outcome: &Result<()>) -> Result<()> {
         self.elapsed_ms = elapsed.as_millis();
-        self.status = match outcome {
-            Err(error) => {
-                self.error = Some(format!("{error:#}"));
-                RunStatus::Failed
-            }
-            Ok(())
-                if self
-                    .source_statuses()
-                    .any(|status| status != SourceStatus::Success) =>
-            {
-                RunStatus::PartialSuccess
-            }
-            Ok(()) => RunStatus::Success,
-        };
+        self.status = report_status(&self.sources, outcome, &mut self.error);
         write_file(path, &serde_json::to_vec_pretty(&self)?, 0o600)
             .with_context(|| format!("save run report {}", path.display()))
     }
 
     fn source_statuses(&self) -> impl Iterator<Item = SourceStatus> {
         self.sources.iter().map(|source| source.status)
+    }
+}
+
+fn report_status(
+    sources: &[SourceReport],
+    outcome: &Result<()>,
+    error: &mut Option<String>,
+) -> RunStatus {
+    match outcome {
+        Err(value) => {
+            *error = Some(format!("{value:#}"));
+            RunStatus::Failed
+        }
+        Ok(())
+            if sources
+                .iter()
+                .any(|source| source.status != SourceStatus::Success) =>
+        {
+            RunStatus::PartialSuccess
+        }
+        Ok(()) => RunStatus::Success,
     }
 }
 

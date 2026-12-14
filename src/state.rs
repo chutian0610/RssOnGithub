@@ -30,6 +30,10 @@ impl Record {
     pub(crate) fn date(&self) -> DateTime<Utc> {
         self.published.unwrap_or(self.first_seen)
     }
+
+    pub(crate) fn first_seen(&self) -> DateTime<Utc> {
+        self.first_seen
+    }
 }
 
 impl State {

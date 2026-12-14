@@ -1,0 +1,50 @@
+---
+import Site from '../layouts/Site.astro';
+import model from '../data/site-model.json';
+import { escapeHtml } from '../lib/html';
+
+const sourceTitle = new Map(model.sources.map((source) => [source.id, source.title]));
+const latest = model.latest
+  .map((reference) => model.entries.find((entry) => entry.source_id === reference.source_id && entry.entry_id === reference.entry_id))
+  .filter((entry) => entry !== undefined);
+const sourceIds = [...new Set(latest.map((entry) => entry.source_id))];
+const body = `
+  <div class="shell">
+    <header class="masthead">
+      <div><h1>RssOnGithub</h1><p>每天收录可订阅的技术写作</p></div>
+      <div class="controls">
+        <div class="source-filter">
+          <button type="button" class="active" data-source-filter="all">全部</button>
+          ${sourceIds.map((id) => `<button type="button" data-source-filter="${escapeHtml(id)}">${escapeHtml(sourceTitle.get(id))}</button>`).join('')}
+        </div>
+        <nav class="rss-links" aria-label="RSS 订阅">
+          ${model.sources.map((source) => `<a href="feeds/${escapeHtml(source.id)}.xml">${escapeHtml(source.title)} RSS</a>`).join('')}
+        </nav>
+      </div>
+    </header>
+    <div class="card-grid">
+      ${latest.map((entry) => `
+        <article class="card" data-source="${entry.source_id}">
+          <p class="meta"><span>${escapeHtml(sourceTitle.get(entry.source_id))}</span><time datetime="${entry.archive_date}">${entry.archive_date}</time></p>
+          <h2><a href="entries/${escapeHtml(entry.source_id)}/${escapeHtml(entry.entry_id)}.html">${escapeHtml(entry.title)}</a></h2>
+          <div class="excerpt">${entry.summary_html ?? ''}</div>
+        </article>
+      `).join('')}
+    </div>
+    <section class="archive" aria-labelledby="archive-heading">
+      <h2 id="archive-heading">归档</h2>
+      ${model.archive.map((year) => `
+        <h3>${year.year}年</h3>
+        ${year.months.map((month) => `
+          <h4>${month.month}月</h4>
+          <ul class="archive-days">
+            ${month.days.map((day) => `<li><a href="daily/${day.date}.html">${day.date} · ${day.count} 篇</a></li>`).join('')}
+          </ul>
+        `).join('')}
+      `).join('')}
+    </section>
+  </div>
+`;
+---
+
+<Site title="每日阅读" base="" body={body} />

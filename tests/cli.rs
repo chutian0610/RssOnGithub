@@ -130,9 +130,11 @@ fn shares_sanitized_content_and_reuses_it_on_later_runs() {
     assert!(content.contains(&format!("{}/notes", server.url)));
     assert!(!content.contains("fixture_marker"));
     assert!(!content.contains("Unrelated navigation"));
+    let entry = read_entry_with_title(temp.path(), "sample", "Newest");
+    assert!(entry.contains(content));
     let day = std::fs::read_to_string(temp.path().join("public/daily/2025-04-03.html")).unwrap();
-    assert!(day.contains("<details>"));
-    assert!(day.contains(content));
+    assert!(!day.contains(content));
+    assert!(entry_path_in(&day, "sample").is_some());
 
     expect_success(&run_with_report(temp.path()));
     let report = read_report(temp.path());
@@ -141,6 +143,81 @@ fn shares_sanitized_content_and_reuses_it_on_later_runs() {
     assert_eq!(report["sources"][0]["details_failed"], 1);
     assert_eq!(report["sources"][0]["new_articles"], 0);
     assert_eq!(read_feed(temp.path()).items(), feed.items());
+}
+
+#[test]
+fn collect_and_render_are_separated_by_the_site_model() {
+    let server = Server::start();
+    let temp = tempdir().unwrap();
+    configure_pagination(
+        temp.path(),
+        &server,
+        "    detail:\n      content: .entry-body\n      exclude: [.post-tools]\n      max_per_run: 2\n",
+    );
+    let output = Command::new(env!("CARGO_BIN_EXE_rssongithub"))
+        .current_dir(temp.path())
+        .args([
+            "collect",
+            "--collection-run-id",
+            "42",
+            "--report",
+            "collection.json",
+        ])
+        .output()
+        .unwrap();
+    expect_success(&output);
+    assert!(temp.path().join("state.json").is_file());
+    assert!(!temp.path().join("public").exists());
+
+    let collection = read_json(temp.path(), "collection.json");
+    assert_eq!(collection["status"], "partial_success");
+    assert_eq!(collection["model_saved"], true);
+    let model = read_json(temp.path(), "site-model.json");
+    assert_eq!(model["schema_version"], 1);
+    assert_eq!(model["collection_run_id"], "42");
+    assert_eq!(model["sources"].as_array().unwrap().len(), 1);
+    assert_eq!(model["entries"].as_array().unwrap().len(), 2);
+    assert_eq!(model["latest"].as_array().unwrap().len(), 2);
+    assert!(
+        model["archive"].as_array().unwrap()[0]["months"][0]["days"][0]["entry_refs"].is_array()
+    );
+
+    let output = Command::new(env!("CARGO_BIN_EXE_rssongithub"))
+        .current_dir(temp.path())
+        .args([
+            "render",
+            "--site-model",
+            "site-model.json",
+            "--out",
+            "public",
+            "--renderer",
+            "plain",
+            "--report",
+            "render.json",
+        ])
+        .output()
+        .unwrap();
+    expect_success(&output);
+    let render = read_json(temp.path(), "render.json");
+    assert_eq!(render["renderer"], "plain");
+    assert_eq!(render["schema_version_input"], 1);
+    assert_eq!(render["entries"], 2);
+    assert_eq!(render["entry_pages"], 2);
+    assert_eq!(render["date_indexes"], 2);
+    assert_eq!(render["feeds"], 1);
+    assert_eq!(render["state_saved"], false);
+
+    let feed = read_feed(temp.path());
+    assert_eq!(feed.items().len(), 2);
+    assert_eq!(feed.items()[0].guid().unwrap().value().len(), 64);
+    assert!(!feed.items()[0].guid().unwrap().is_permalink());
+    let entry = read_entry_with_title(temp.path(), "sample", "Newest");
+    assert!(entry.contains("Full story"));
+    assert!(entry.contains(&format!(r#"href="{}/notes""#, server.url)));
+    let day = std::fs::read_to_string(temp.path().join("public/daily/2025-04-03.html")).unwrap();
+    assert!(day.contains("Newest"));
+    assert!(entry_path_in(&day, "sample").is_some());
+    assert!(!day.contains("Full story"));
 }
 
 #[test]
@@ -181,8 +258,8 @@ fn renders_magazine_home_and_readable_article_day() {
     assert!(day.contains("plantegg"));
     assert!(day.contains("Newest"));
     assert!(day.contains("Brief description"));
-    assert!(day.contains("阅读正文"));
-    assert!(day.contains("Full story"));
+    assert!(entry_path_in(&day, "plantegg").is_some());
+    assert!(!day.contains("Full story"));
 }
 
 #[test]
@@ -200,10 +277,9 @@ fn keeps_previous_entries_when_one_source_fails() {
     let feed = read_feed(temp.path());
     assert_eq!(feed.items().len(), 1);
     assert_eq!(feed.items()[0].title(), Some("Rust & RSS"));
-    assert_eq!(
-        feed.items()[0].guid().unwrap().value(),
-        format!("{}/story", server.url)
-    );
+    let guid = feed.items()[0].guid().unwrap();
+    assert_eq!(guid.value().len(), 64);
+    assert!(!guid.is_permalink());
 
     configure(temp.path(), &server, ("unavailable", "http"));
     let next = run_with_report(temp.path());
@@ -391,6 +467,29 @@ fn expect_success(output: &Output) {
 fn read_feed(path: &Path) -> Channel {
     let data = std::fs::read(path.join("public/feeds/sample.xml")).unwrap();
     Channel::read_from(data.as_slice()).unwrap()
+}
+
+fn read_json(path: &Path, file: &str) -> serde_json::Value {
+    serde_json::from_slice(&std::fs::read(path.join(file)).unwrap()).unwrap()
+}
+
+fn read_entry_with_title(path: &Path, source: &str, title: &str) -> String {
+    let directory = path.join("public/entries").join(source);
+    std::fs::read_dir(&directory)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| path.extension().and_then(|value| value.to_str()) == Some("html"))
+        .map(|path| std::fs::read_to_string(path).unwrap())
+        .find(|content| content.contains(title))
+        .expect("entry page with title")
+}
+
+fn entry_path_in(html: &str, source: &str) -> Option<String> {
+    let marker = format!("entries/{source}/");
+    let start = html.find(&marker)?;
+    let rest = &html[start..];
+    let end = rest.find('"')?;
+    Some(rest[..end].to_owned())
 }
 
 struct Server {

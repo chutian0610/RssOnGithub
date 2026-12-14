@@ -1,17 +1,20 @@
 # RssOnGithub
 
-Rust CLI，把文章列表转换为 Miniflux 可订阅的 RSS 和按天归档的静态阅读页。
+Rust CLI，把文章列表转换为 Miniflux 可订阅的 RSS 和静态阅读页。采集与渲染拆成两个命令：`collect` 维护文章历史并输出版本化 `site-model.json`；`render` 只读取这份渲染契约生成 RSS 和网页。
 
 ## 本地运行
 
 ```sh
 cargo build --locked --release
-./target/release/rssongithub run --config sources.yml --state state.json --out public
+./target/release/rssongithub collect \
+  --config sources.yml --state state.json --site-model site-model.json
+./target/release/rssongithub render \
+  --site-model site-model.json --out public --renderer plain
 ```
 
-默认配置抓取 [plantegg 的归档页](https://plantegg.github.io/archives/) 和 [Kris 的博客](https://kriszhang.com/)。打开 `public/index.html` 可以预览阅读页，每个来源的 RSS 在 `public/feeds/<id>.xml`。
+默认配置抓取 [plantegg 的归档页](https://plantegg.github.io/archives/) 和 [Kris 的博客](https://kriszhang.com/)。打开 `public/index.html` 可以预览阅读页；条目页在 `public/entries/<source>/<entry-id>.html`，日期索引在 `public/daily/YYYY-MM-DD.html`，每个来源的 RSS 在 `public/feeds/<id>.xml`。
 
-CLI 以原文链接去重。日期优先取源站的发布时间，缺失时使用首次发现时间。阅读页按配置中的时区分组，默认是 `Asia/Shanghai`。RSS 保留每个来源最近 100 篇，阅读页使用已保存的全部条目。一个来源抓取失败时，已有条目仍会参与生成。如果所有来源都失败，CLI 会返回非零退出码。
+`entry_id` 是 `source_id`、换行和原文链接的 SHA-256，因此完整保留为 64 位小写十六进制。日期优先取源站的发布时间，缺失时使用首次发现时间。阅读页按配置中的时区分组，默认是 `Asia/Shanghai`。RSS 保留每个来源最近 100 篇，条目页使用已保存的全部条目。一个来源抓取失败时，已有条目仍会参与生成。如果所有来源都失败，CLI 会返回非零退出码。
 
 ## 配置来源
 
@@ -43,16 +46,30 @@ CLI 以原文链接去重。日期优先取源站的发布时间，缺失时使�
 - `title`、`link` 等选择器以每个 `item` 为范围。`date` 和 `summary` 可以省略。日期优先读取 `datetime` 属性，支持 RFC 3339、RFC 2822 和 `YYYY-MM-DD`。
 - `selectors.date_pattern` 可从混合文字中提取日期。正则需包含一个捕获组，例如 `'(\d{4}-\d{2}-\d{2})$'`。配置了日期但解析失败时保留条目，沿用已记录的发布日期，缺失时按首次发现日期归档。
 - `pagination.next` 在整个列表页匹配下一页的链接。`max_pages` 包含首页，默认为 1。后续页抓取失败时，保留此前抓到的条目。
-- 配置了 `detail.content` 才请求详情页，每个来源每轮默认最多补抓 10 篇。优先补抓发布日期较新的条目，已有正文直接复用。`detail.exclude` 可排除正文容器里的导航等元素。RSS 和网页共用清理后的正文，网页上可按需展开。
+- 配置了 `detail.content` 才请求详情页，每个来源每轮默认最多补抓 10 篇。优先补抓发布日期较新的条目，已有正文直接复用。`detail.exclude` 可排除正文容器里的导航等元素。RSS 和条目页共用清理后的正文。
 - `timeout_seconds` 是单个页面的超时。浏览器模式下，详情页会等待 `detail.content` 出现内容。
+
+## 渲染器
+
+`--renderer plain` 是默认值，生成不依赖 JavaScript 的 HTML。`--renderer rich` 使用 Astro 预渲染同一公开路径，再用 JavaScript 渐进增强阅读体验；它需要 Node.js 和 npm，默认从 `renderer/rich` 读取实现。首次验收前，rich 只应通过手动渲染显式发布。
+
+```sh
+cd renderer/rich
+npm ci --ignore-scripts
+npm run build
+cd ../..
+./target/release/rssongithub render --renderer rich
+```
+
+RSS 始终由 `render` 从渲染契约统一生成一次，两个网页渲染器只负责 HTML 和静态资源。
 
 ## GitHub Actions
 
-把工作流放到默认分支后，每天北京时间 08:30 自动抓取并发布一次；也可以在 **Actions → Collect articles → Run workflow** 手动运行。工作流会从同一分支最新的有效 artifact 恢复状态，并上传 `rssongithub-state` 和 `rssongithub-site`。状态 artifact 保留 90 天，定时抓取可以在长期不手动运行的情况下保持历史不过期。
+`Collect articles` 每天北京时间 08:30 运行，也可以手动触发。它从同一分支最新的有效 artifact 恢复状态，上传覆盖式的 `rssongithub-state` 和本次独立的 `rssongithub-site-model-<run-id>`，但不会直接部署。
 
-每次运行会在 Actions Summary 显示结果和各来源的条目数、耗时及失败原因。原始 JSON 归档在 `rssongithub-run-report-<attempt>`，保留 90 天。抓取或生成失败时也会尝试上传报告。
+`Render site` 在采集成功后自动运行，下载触发采集 run 的渲染契约并发布默认 `plain`。也可以手动运行：`collection_run_id` 为空时选择 main 最新成功采集；`renderer` 可显式选择 `plain` 或 `rich`；`publish` 控制手动链路是否部署。渲染失败时不会部署，旧站点保持不变。
 
-要发布订阅地址，先在 **Settings → Pages** 选择 **GitHub Actions**，再手动运行并勾选 **Publish to GitHub Pages**。部署后可以在页面首页复制来源的 RSS 链接，并在 Miniflux 添加订阅。
+采集和渲染的 Actions Summary 分别显示抓取、渲染和失败原因。原始报告分别是 `rssongithub-collection-report-<attempt>` 和 `rssongithub-render-report-<attempt>`；渲染产物 artifact 保留 14 天，文章历史和渲染契约保留 90 天。发布前先在 **Settings → Pages** 选择 **GitHub Actions**。
 
 ## 运行报告
 
@@ -60,7 +77,7 @@ CLI 以原文链接去重。日期优先取源站的发布时间，缺失时使�
 ./target/release/rssongithub run --report run.json
 ```
 
-`--report` 可选。把报告写到站点输出目录之外，并与配置文件、历史状态文件使用不同的路径。报告记录每个来源访问的列表页数、翻页失败、日期异常、待补抓和失败的正文数，以及有效条目数、新增数、耗时和产物统计。只有第一页抓取失败的来源会计入保留历史列。
+`--report` 可选。把报告写到产物输出之外，并与配置文件、历史状态或渲染契约使用不同的路径。`run` 保留原来的报告形状；`collect` 记录来源、分页、日期异常、正文补抓和契约保存结果；`render` 记录渲染器、契约版本、条目数、页面数量、RSS 数量和错误。
 
 | 结果 | 退出码 | Actions 行为 |
 | --- | ---: | --- |

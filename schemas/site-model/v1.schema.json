@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RssOnGithub site model",
+  "description": "Versioned rendering contract produced by rssongithub collect.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "generated_at",
+    "sources",
+    "entries",
+    "latest",
+    "archive"
+  ],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "collection_run_id": { "type": ["string", "null"], "minLength": 1 },
+    "generated_at": { "type": "string", "format": "date-time" },
+    "sources": { "type": "array", "items": { "$ref": "#/$defs/source" } },
+    "entries": { "type": "array", "items": { "$ref": "#/$defs/entry" } },
+    "latest": { "type": "array", "items": { "$ref": "#/$defs/entryReference" } },
+    "archive": { "type": "array", "items": { "$ref": "#/$defs/archiveYear" } }
+  },
+  "$defs": {
+    "source": {
+      "type": "object",
+      "required": ["id", "title", "url", "content_enabled"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+        "title": { "type": "string", "minLength": 1 },
+        "url": { "type": "string", "format": "uri" },
+        "content_enabled": { "type": "boolean" }
+      }
+    },
+    "entryReference": {
+      "type": "object",
+      "required": ["source_id", "entry_id"],
+      "properties": {
+        "source_id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+        "entry_id": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    },
+    "entry": {
+      "type": "object",
+      "required": [
+        "source_id",
+        "entry_id",
+        "title",
+        "url",
+        "first_seen_at",
+        "archive_date",
+        "date_basis",
+        "content_status"
+      ],
+      "properties": {
+        "source_id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+        "entry_id": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "title": { "type": "string", "minLength": 1 },
+        "url": { "type": "string", "format": "uri" },
+        "published_at": { "type": "string", "format": "date-time" },
+        "first_seen_at": { "type": "string", "format": "date-time" },
+        "archive_date": { "type": "string", "format": "date" },
+        "date_basis": { "enum": ["published", "first_seen"] },
+        "content_status": { "enum": ["html", "pending", "disabled"] },
+        "summary_html": { "type": "string" },
+        "content_html": { "type": "string" }
+      }
+    },
+    "archiveYear": {
+      "type": "object",
+      "required": ["year", "months"],
+      "properties": {
+        "year": { "type": "integer" },
+        "months": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["month", "days"],
+            "properties": {
+              "month": { "type": "integer", "minimum": 1, "maximum": 12 },
+              "days": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["date", "count", "entry_refs"],
+                  "properties": {
+                    "date": { "type": "string", "format": "date" },
+                    "count": { "type": "integer", "minimum": 1 },
+                    "entry_refs": {
+                      "type": "array",
+                      "items": { "$ref": "#/$defs/entryReference" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
