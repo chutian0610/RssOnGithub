@@ -7,7 +7,8 @@ use serde::Serialize;
 use crate::{
     collection::CollectionStats,
     config::{Mode, Source},
-    output::{GeneratedSite, write_file},
+    file::write_file,
+    site::GeneratedSite,
 };
 
 #[derive(Serialize)]
@@ -72,10 +73,9 @@ impl RunReport {
         }
     }
 
-    pub fn has_successful_source(&self) -> bool {
-        self.sources
-            .iter()
-            .any(|source| source.status != SourceStatus::Failed)
+    pub fn has_non_failed_source(&self) -> bool {
+        self.source_statuses()
+            .any(|status| status != SourceStatus::Failed)
     }
 
     pub fn save(mut self, path: &Path, elapsed: Duration, outcome: &Result<()>) -> Result<()> {
@@ -87,9 +87,8 @@ impl RunReport {
             }
             Ok(())
                 if self
-                    .sources
-                    .iter()
-                    .any(|source| source.status != SourceStatus::Success) =>
+                    .source_statuses()
+                    .any(|status| status != SourceStatus::Success) =>
             {
                 RunStatus::PartialSuccess
             }
@@ -97,6 +96,10 @@ impl RunReport {
         };
         write_file(path, &serde_json::to_vec_pretty(&self)?, 0o600)
             .with_context(|| format!("save run report {}", path.display()))
+    }
+
+    fn source_statuses(&self) -> impl Iterator<Item = SourceStatus> {
+        self.sources.iter().map(|source| source.status)
     }
 }
 

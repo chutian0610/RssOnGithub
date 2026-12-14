@@ -78,7 +78,7 @@ impl Fetcher {
         source: &Source,
         ready: impl FnOnce() -> String,
     ) -> Result<(String, Url)> {
-        let timeout = Duration::from_secs(source.timeout_seconds);
+        let timeout = Duration::from_secs(source.timeout_seconds.get());
         match source.mode {
             Mode::Http => {
                 let response = self

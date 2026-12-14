@@ -4,7 +4,7 @@ use anyhow::{Context, Result};
 use chrono_tz::Tz;
 use serde::Serialize;
 
-use crate::{config::Source, extract::Article, fetch::Fetcher, output::State};
+use crate::{config::Source, extract::Article, fetch::Fetcher, state::State};
 
 #[derive(Default, Serialize)]
 pub struct CollectionStats {

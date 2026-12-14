@@ -5,7 +5,10 @@ use chrono_tz::Tz;
 use scraper::{ElementRef, Html};
 use url::Url;
 
-use crate::config::{Detail, Selectors, Source};
+use crate::{
+    config::{Detail, Selectors, Source},
+    http_url::normalize_http_url,
+};
 
 pub struct Article {
     pub title: String,
@@ -116,15 +119,7 @@ fn article_url(base: &Url, href: &str) -> Option<Url> {
     if href.is_empty() || href.starts_with('#') {
         return None;
     }
-    let mut url = base.join(href).ok()?;
-    if !matches!(url.scheme(), "http" | "https")
-        || !url.username().is_empty()
-        || url.password().is_some()
-    {
-        return None;
-    }
-    url.set_fragment(None);
-    Some(url)
+    normalize_http_url(base.join(href).ok()?)
 }
 
 fn publication_date(

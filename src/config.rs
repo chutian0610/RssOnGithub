@@ -1,4 +1,4 @@
-use std::{collections::HashSet, fs, num::NonZeroUsize, path::Path};
+use std::{collections::HashSet, fs, num::NonZeroU64, num::NonZeroUsize, path::Path};
 
 use anyhow::{Context, Result, ensure};
 use chrono_tz::Tz;
@@ -6,6 +6,8 @@ use regex::Regex;
 use scraper::Selector;
 use serde::{Deserialize, Deserializer, Serialize, de};
 use url::Url;
+
+use crate::http_url::parse_http_url;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -25,7 +27,7 @@ pub struct Source {
     #[serde(default)]
     pub mode: Mode,
     #[serde(default = "default_timeout")]
-    pub timeout_seconds: u64,
+    pub timeout_seconds: NonZeroU64,
     pub wait_for: Option<Css>,
     pub selectors: Selectors,
     pub pagination: Option<Pagination>,
@@ -137,11 +139,6 @@ impl Config {
                 source.id
             );
             ensure!(
-                source.timeout_seconds > 0,
-                "source {} needs a positive timeout",
-                source.id
-            );
-            ensure!(
                 source.selectors.date_pattern.is_none() || source.selectors.date.is_some(),
                 "source {} needs a date selector for date_pattern",
                 source.id
@@ -153,20 +150,11 @@ impl Config {
 
 fn deserialize_url<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Url, D::Error> {
     let value = String::deserialize(deserializer)?;
-    let url = Url::parse(&value).map_err(de::Error::custom)?;
-    if !matches!(url.scheme(), "http" | "https")
-        || !url.username().is_empty()
-        || url.password().is_some()
-    {
-        return Err(de::Error::custom(
-            "URL must use HTTP(S) without user credentials",
-        ));
-    }
-    Ok(url)
+    parse_http_url(&value).map_err(de::Error::custom)
 }
 
-fn default_timeout() -> u64 {
-    30
+fn default_timeout() -> NonZeroU64 {
+    NonZeroU64::new(30).unwrap()
 }
 
 fn default_timezone() -> Tz {

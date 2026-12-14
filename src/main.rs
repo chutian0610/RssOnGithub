@@ -2,8 +2,11 @@ mod collection;
 mod config;
 mod extract;
 mod fetch;
-mod output;
+mod file;
+mod http_url;
 mod report;
+mod site;
+mod state;
 
 use std::{
     path::{Path, PathBuf},
@@ -17,8 +20,8 @@ use clap::{Args, Parser, Subcommand};
 use crate::{
     config::Config,
     fetch::Fetcher,
-    output::State,
     report::{OutputReport, RunReport, SourceReport},
+    state::State,
 };
 
 #[derive(Parser)]
@@ -130,13 +133,12 @@ async fn collect(args: &RunArgs, report: &mut RunReport) -> Result<()> {
     }
 
     fetcher.close().await;
-    if !report.has_successful_source() {
+    if !report.has_non_failed_source() {
         bail!("all configured sources failed");
     }
 
     let start = Instant::now();
-    let site =
-        output::render(&config, &state, &args.out).context("generate RSS and daily pages")?;
+    let site = site::render(&config, &state, &args.out).context("generate RSS and daily pages")?;
     let saved = state.save(&args.state);
     let elapsed_ms = start.elapsed().as_millis();
     report.output = Some(OutputReport {
