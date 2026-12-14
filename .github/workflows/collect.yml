@@ -1,6 +1,8 @@
 name: Collect articles
 
 on:
+  schedule:
+    - cron: '30 0 * * *'
   workflow_dispatch:
     inputs:
       publish:
@@ -85,7 +87,7 @@ jobs:
           overwrite: true
 
       - name: Package GitHub Pages
-        if: inputs.publish
+        if: inputs.publish || github.event_name == 'schedule'
         uses: actions/upload-pages-artifact@v4
         with:
           path: public
@@ -136,7 +138,7 @@ jobs:
           retention-days: 90
 
   deploy:
-    if: inputs.publish
+    if: inputs.publish || github.event_name == 'schedule'
     needs: collect
     runs-on: ubuntu-latest
     permissions:

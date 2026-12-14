@@ -48,7 +48,7 @@ CLI 以原文链接去重。日期优先取源站的发布时间，缺失时使�
 
 ## GitHub Actions
 
-把工作流放到默认分支后，在 **Actions → Collect articles → Run workflow** 手动运行。工作流会从同一分支最新的有效 artifact 恢复状态，并上传 `rssongithub-state` 和 `rssongithub-site`。状态 artifact 保留 90 天。
+把工作流放到默认分支后，每天北京时间 08:30 自动抓取并发布一次；也可以在 **Actions → Collect articles → Run workflow** 手动运行。工作流会从同一分支最新的有效 artifact 恢复状态，并上传 `rssongithub-state` 和 `rssongithub-site`。状态 artifact 保留 90 天，定时抓取可以在长期不手动运行的情况下保持历史不过期。
 
 每次运行会在 Actions Summary 显示结果和各来源的条目数、耗时及失败原因。原始 JSON 归档在 `rssongithub-run-report-<attempt>`，保留 90 天。抓取或生成失败时也会尝试上传报告。
 
