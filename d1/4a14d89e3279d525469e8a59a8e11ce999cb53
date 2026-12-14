@@ -1,0 +1,52 @@
+src/http_url.rs
+  s_d9d8e12c7ad680::t_067f33aecd87f4 1-4,7-16,18-23,25-26
+  s_d9d8e12c7ad680::t_9f291034564b9b 5-6,17,24
+src/extract.rs
+  s_d9d8e12c7ad680::t_067f33aecd87f4 8-11,122
+src/fetch.rs
+  s_d9d8e12c7ad680::t_b2d85ec9bbf175 81
+src/main.rs
+  s_d9d8e12c7ad680::t_067f33aecd87f4 6,8-9,24,141
+  s_d9d8e12c7ad680::t_9f291034564b9b 136
+  s_d9d8e12c7ad680::t_9d6c36d2a49977 5
+src/collection.rs
+  s_d9d8e12c7ad680::t_067f33aecd87f4 7
+src/config.rs
+  s_d9d8e12c7ad680::t_b2d85ec9bbf175 1,10-11,30,153,156-157
+src/file.rs
+  s_d9d8e12c7ad680::t_067f33aecd87f4 1-25
+src/report.rs
+  s_d9d8e12c7ad680::t_067f33aecd87f4 10-11
+  s_d9d8e12c7ad680::t_578e679e4a1e5c 90-91
+  s_d9d8e12c7ad680::t_9f291034564b9b 76-78,100-102
+  s_d9d8e12c7ad680::t_84fcb5331f9b3b 103
+src/site.rs
+  s_d9d8e12c7ad680::t_067f33aecd87f4 1,3-4,7,11-13,28
+src/state.rs
+  s_d9d8e12c7ad680::t_067f33aecd87f4 1-11,13-96
+  s_d9d8e12c7ad680::t_9d6c36d2a49977 12
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "d14a14d89e3279d525469e8a59a8e11ce999cb53",
+  "prompts": {},
+  "sessions": {
+    "s_d9d8e12c7ad680": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26411-cf16-7de3-b8e0-7cd06208ad7f",
+        "model": "zcode/GLM-5.3-Flash"
+      },
+      "human_author": "victorchu <victorchu0610@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_067f33aecd87f4": 45,
+    "t_578e679e4a1e5c": 45,
+    "t_9d6c36d2a49977": 45,
+    "t_9f291034564b9b": 45,
+    "t_b2d85ec9bbf175": 45,
+    "t_b853263b1033a1": 45
+  }
+}
