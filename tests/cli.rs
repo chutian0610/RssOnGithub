@@ -16,6 +16,12 @@ const FUTURE_ARTICLE: &str = r#"<article><a href="/about">About</a><time datetim
 const FIRST_PAGE: &str = "<article><a href=\"/new-story\">Newest</a><time>Posted on 2025-04-03</time><p>Brief\x08 description</p></article><a rel=\"next\" href=\"/page-two\">Next</a>";
 const SECOND_PAGE: &str =
     "<article><a href=\"/old-story\">Older</a><time>Date unavailable</time></article>";
+const DATED_SECOND_PAGE: &str =
+    "<article><a href=\"/dated-old\">Older</a><time>Posted on 2025-04-02</time></article>";
+
+fn dated_first_page() -> String {
+    FIRST_PAGE.replace("/page-two", "/dated-page-two")
+}
 const STORY_BODY: &str = r#"<main class="entry-body"><p>Full story</p><pre><code>let x = 1;</code></pre><img src="/image.png"><a href="notes">Notes</a><script>fixture_marker</script><aside class="post-tools">Unrelated navigation</aside></main>"#;
 const BROWSER_PAGE: &str = r#"<!doctype html><main><article><a>Loading</a></article></main>
 <script>
@@ -135,6 +141,48 @@ fn shares_sanitized_content_and_reuses_it_on_later_runs() {
     assert_eq!(report["sources"][0]["details_failed"], 1);
     assert_eq!(report["sources"][0]["new_articles"], 0);
     assert_eq!(read_feed(temp.path()).items(), feed.items());
+}
+
+#[test]
+fn renders_magazine_home_and_readable_article_day() {
+    let server = Server::start();
+    let temp = tempdir().unwrap();
+    configure_pagination(
+        temp.path(),
+        &server,
+        "    detail:\n      content: .entry-body\n      exclude: [.post-tools]\n      max_per_run: 2\n",
+    );
+    let config = temp.path().join("sources.yml");
+    let dated_pagination = std::fs::read_to_string(&config)
+        .unwrap()
+        .replace("id: sample", "id: plantegg")
+        .replace("title: Sample", "title: plantegg")
+        .replace("/page-one", "/dated-page-one")
+        .replace("/page-two", "/dated-page-two");
+    std::fs::write(config, dated_pagination).unwrap();
+    expect_success(&run_with_report(temp.path()));
+    let index = std::fs::read_to_string(temp.path().join("public/index.html")).unwrap();
+    let newest_position = index.find("Newest").unwrap();
+    let older_position = index.find("Older").unwrap();
+    assert!(
+        newest_position < older_position,
+        "newest={newest_position}, older={older_position}"
+    );
+    assert!(index.contains("RssOnGithub"));
+    assert!(index.contains(r#"aria-label="订阅 plantegg RSS""#));
+    assert!(index.contains("feeds/plantegg.xml"));
+    assert!(index.contains("2025年4月3日"));
+    assert!(index.contains("2025年4月2日"));
+    assert!(index.contains("daily/2025-04-03.html"));
+    assert!(index.contains("daily/2025-04-02.html"));
+
+    let day = std::fs::read_to_string(temp.path().join("public/daily/2025-04-03.html")).unwrap();
+    assert!(day.contains(r#"<time datetime="2025-04-03">2025年4月3日</time>"#));
+    assert!(day.contains("plantegg"));
+    assert!(day.contains("Newest"));
+    assert!(day.contains("Brief description"));
+    assert!(day.contains("阅读正文"));
+    assert!(day.contains("Full story"));
 }
 
 #[test]
@@ -400,13 +448,16 @@ fn serve(mut stream: TcpStream) -> std::io::Result<()> {
     let (status, body) = match request.split_whitespace().nth(1) {
         Some("/articles" | "/items") => ("200 OK", format!("{ARTICLE}{FUTURE_ARTICLE}")),
         Some("/page-one") => ("200 OK", FIRST_PAGE.to_owned()),
+        Some("/dated-page-one") => ("200 OK", dated_first_page()),
         Some("/broken-next") => ("200 OK", FIRST_PAGE.replace("/page-two", "/unavailable")),
         Some("/bad-dates") => (
             "200 OK",
             FIRST_PAGE.replace("Posted on 2025-04-03", "Date unavailable"),
         ),
         Some("/page-two") => ("200 OK", SECOND_PAGE.to_owned()),
+        Some("/dated-page-two") => ("200 OK", DATED_SECOND_PAGE.to_owned()),
         Some("/new-story") => ("200 OK", STORY_BODY.to_owned()),
+        Some("/dated-old") => ("200 OK", STORY_BODY.to_owned()),
         Some("/browser") => ("200 OK", BROWSER_PAGE.to_owned()),
         Some("/browser-page-two") => ("200 OK", BROWSER_MORE.to_owned()),
         Some("/browser-story") => ("200 OK", BROWSER_STORY.to_owned()),
