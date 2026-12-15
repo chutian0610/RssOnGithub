@@ -197,6 +197,7 @@ jobs:
           git -C "$publish_dir" config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git -C "$publish_dir" config commit.gpgsign false
           git -C "$publish_dir" add --all
+          git -C "$publish_dir" remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
           git -C "$publish_dir" commit \
             -m "Publish rendered site from run ${GITHUB_RUN_ID} (${GITHUB_SHA})"
 
