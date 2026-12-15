@@ -1,0 +1,48 @@
+docs/superpowers/mockups/2026-12-15-rich-reading-redesign/index.html
+  s_d9d8e12c7ad680::t_94ca5d982f5bb5 10-24
+  s_d9d8e12c7ad680::t_6c5d939cb8e40f 134
+  s_d9d8e12c7ad680::t_c2661c5bc74af0 1-9,25-131,136-137,139-141,143-175,190-193
+  s_d9d8e12c7ad680::t_82ddf1091601b2 132-133,135,138,142,176-189
+docs/superpowers/mockups/2026-12-15-rich-reading-redesign/source.html
+  s_d9d8e12c7ad680::t_c2661c5bc74af0 1-9,25-133
+  s_d9d8e12c7ad680::t_94ca5d982f5bb5 10-24
+docs/superpowers/mockups/2026-12-15-rich-reading-redesign/entry.html
+  s_d9d8e12c7ad680::t_c37234cfa07c94 31
+  s_d9d8e12c7ad680::t_94ca5d982f5bb5 10-24
+  s_d9d8e12c7ad680::t_c2661c5bc74af0 1-9,25-30,32-128
+docs/superpowers/mockups/2026-12-15-rich-reading-redesign/mockup.css
+  s_d9d8e12c7ad680::t_bca97bf97a039d 688-691,890-900
+  s_d9d8e12c7ad680::t_82ddf1091601b2 9,353-377
+  s_d9d8e12c7ad680::t_c2661c5bc74af0 1-8,10-72,74-125,140-141,172-352,378-687,692-889,901-909,915-920,926-927
+  s_d9d8e12c7ad680::t_90d2764f284853 73,139,149-150,154-155,161,910-911
+  s_d9d8e12c7ad680::t_5ebe29c6508029 145-146,171
+  s_d9d8e12c7ad680::t_94ca5d982f5bb5 126-138,142-144,147-148,151-153,156-160,162-170,912-914,921-925
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "1115a059a22941c9042096facbc529519920f963",
+  "prompts": {},
+  "sessions": {
+    "s_d9d8e12c7ad680": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26411-cf16-7de3-b8e0-7cd06208ad7f",
+        "model": "zcode/GLM-5.3-Flash"
+      },
+      "human_author": "victorchu <victorchu0610@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_54a5dbe65f6b34": 123,
+    "t_5ebe29c6508029": 123,
+    "t_6c5d939cb8e40f": 122,
+    "t_82ddf1091601b2": 122,
+    "t_90d2764f284853": 124,
+    "t_94ca5d982f5bb5": 125,
+    "t_bca97bf97a039d": 122,
+    "t_c2661c5bc74af0": 122,
+    "t_c37234cfa07c94": 122,
+    "t_ff7acff25bbd95": 123
+  }
+}
