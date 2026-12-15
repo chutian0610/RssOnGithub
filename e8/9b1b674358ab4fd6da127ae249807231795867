@@ -1,0 +1,28 @@
+tests/cli.rs
+  s_d9d8e12c7ad680::t_bd44efe4a4fb21 938-941
+docs/adr/0011-publish-rich-site-under-project-base.md
+  s_d9d8e12c7ad680::t_527a86bca422bf 1-7
+renderer/rich/astro.config.mjs
+  s_d9d8e12c7ad680::t_bd44efe4a4fb21 5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "e89b1b674358ab4fd6da127ae249807231795867",
+  "prompts": {},
+  "sessions": {
+    "s_d9d8e12c7ad680": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26411-cf16-7de3-b8e0-7cd06208ad7f",
+        "model": "zcode/GLM-5.3-Flash"
+      },
+      "human_author": "victorchu <victorchu0610@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_527a86bca422bf": 121,
+    "t_bd44efe4a4fb21": 121,
+    "t_c838ce47842ab9": 121
+  }
+}
