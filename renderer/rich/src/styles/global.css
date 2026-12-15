@@ -202,6 +202,104 @@ a { color: var(--accent); }
   font-family: var(--display);
 }
 
+.archive-summary {
+  display: flex;
+  flex-direction: column;
+  align-items: baseline;
+  gap: 0.55rem;
+  margin: 1.1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.archive-summary a,
+.archive-months a {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.archive-summary a:hover,
+.archive-months a:hover,
+.archive-days a:hover {
+  color: var(--accent);
+}
+
+.archive-more {
+  margin: 1.2rem 0 0;
+}
+
+.archive-page {
+  max-width: 50rem;
+  margin: 0 auto 5rem;
+}
+
+.page-head {
+  padding-bottom: 1.4rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.page-head h1 {
+  margin: 0;
+  font-family: var(--display);
+  font-size: clamp(2rem, 5vw, 3rem);
+}
+
+.page-head .count {
+  margin: 0.7rem 0 0;
+  color: var(--muted);
+}
+
+.archive-years {
+  display: grid;
+  gap: 1.2rem;
+  margin: 2rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.archive-year {
+  padding: 1.4rem;
+  border: 1px solid var(--rule);
+  border-radius: 1rem;
+  background: var(--surface);
+}
+
+.archive-year h2 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0;
+  font-family: var(--display);
+}
+
+.archive-year h2 a {
+  text-decoration: none;
+}
+
+.archive-year h2 a:hover {
+  text-decoration: underline;
+}
+
+.archive-year h2 span,
+.archive-summary span,
+.archive-months span,
+.archive-days span {
+  color: var(--muted);
+}
+
+.archive-months {
+  display: grid;
+  gap: 0.5rem;
+  margin: 1.1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
 .archive-days {
   display: flex;
   flex-wrap: wrap;
@@ -213,6 +311,7 @@ a { color: var(--accent); }
 
 .archive-days a {
   color: var(--muted);
+  text-decoration: none;
 }
 
 .rss-links {

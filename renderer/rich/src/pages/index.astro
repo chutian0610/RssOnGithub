@@ -1,6 +1,7 @@
 ---
 import Site from '../layouts/Site.astro';
 import model from '../data/site-model.json';
+import { entryCount, monthSlug } from '../lib/archive';
 import { escapeHtml } from '../lib/html';
 
 const sourceTitle = new Map(model.sources.map((source) => [source.id, source.title]));
@@ -30,15 +31,12 @@ const body = `
     </div>
     <section class="archive" aria-labelledby="archive-heading">
       <h2 id="archive-heading">归档</h2>
-      ${model.archive.map((year) => `
-        <h3>${year.year}年</h3>
-        ${year.months.map((month) => `
-          <h4>${month.month}月</h4>
-          <ul class="archive-days">
-            ${month.days.map((day) => `<li><a href="daily/${day.date}.html">${day.date} · ${day.count} 篇</a></li>`).join('')}
-          </ul>
+      <ul class="archive-summary">
+        ${model.archive.flatMap((year) => year.months.map((month) => ({ year, month }))).slice(0, 3).map(({ year, month }) => `
+          <li><a href="archive/${monthSlug(year.year, month.month)}.html"><time datetime="${monthSlug(year.year, month.month)}">${year.year}年${month.month}月</time><span>${entryCount([month])} 篇</span></a></li>
         `).join('')}
-      `).join('')}
+      </ul>
+      <p class="archive-more"><a href="archive/">进入完整归档</a></p>
     </section>
   </div>
 `;

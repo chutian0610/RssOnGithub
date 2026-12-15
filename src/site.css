@@ -265,46 +265,70 @@ summary:focus-visible {
   border-left: 1px solid var(--rule);
 }
 
-.archive-year {
-  margin-top: 1rem;
-  border-top: 1px solid var(--rule);
+.archive-summary {
+  display: flex;
+  flex-direction: column;
+  align-items: baseline;
+  gap: 0.45rem;
+  margin: 0.9rem 0 0;
+  padding: 0;
+  list-style: none;
 }
 
-.archive-year:first-of-type {
-  margin-top: 1.4rem;
-  border-top: 0;
-}
-
-.archive-year summary {
+.archive-summary a {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 1rem;
-  padding: 0.65rem 0;
-  cursor: pointer;
   color: var(--ink);
+  text-decoration: none;
+}
+
+.archive-summary a:hover {
+  color: var(--accent);
+}
+
+.archive-more {
+  margin: 1rem 0 0;
+}
+
+.archive-years {
+  display: grid;
+  gap: 1.1rem;
+  max-width: 54rem;
+  margin: 1.8rem auto 4rem;
+  padding: 0;
+  list-style: none;
+}
+
+.archive-year {
+  padding: 1.35rem;
+  border: 1px solid var(--rule);
+  border-radius: 0.9rem;
+  background: var(--surface);
+}
+
+.archive-year h2 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0;
   font-family: var(--display-font);
-  font-size: 1.08rem;
+  font-size: 1.35rem;
   font-weight: 650;
 }
 
-.archive-year summary::-webkit-details-marker {
-  display: none;
+.archive-year h2 a {
+  text-decoration: none;
 }
 
-.archive-year summary::after {
-  content: "+";
-  color: var(--accent);
-  font-family: var(--body-font);
-  font-size: 1.25rem;
-  font-weight: 400;
+.archive-year h2 a:hover {
+  text-decoration: underline;
 }
 
-.archive-year[open] summary::after {
-  content: "−";
-}
-
-.archive-year summary > :last-child {
+.archive-year h2 span,
+.archive-summary span {
   color: var(--muted);
   font-family: var(--body-font);
   font-size: 0.85rem;
@@ -312,14 +336,24 @@ summary:focus-visible {
 }
 
 .archive-months {
-  padding-bottom: 0.6rem;
+  display: grid;
+  gap: 0.5rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
 }
 
-.archive-months h3 {
-  margin: 1.1rem 0 0.3rem;
-  color: var(--muted);
-  font-size: 0.9rem;
-  font-weight: 600;
+.archive-months a {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.archive-months a:hover {
+  color: var(--accent);
 }
 
 .archive-days {
@@ -545,10 +579,6 @@ summary:focus-visible {
     padding-top: 2rem;
     border-left: 0;
     border-top: 1px solid var(--rule);
-  }
-
-  .archive-year:first-of-type {
-    margin-top: 0.2rem;
   }
 }
 

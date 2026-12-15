@@ -1,0 +1,60 @@
+---
+import Site from '../../layouts/Site.astro';
+import model from '../../data/site-model.json';
+import { entryCount, monthSlug, type ArchivePageProps } from '../../lib/archive';
+
+export function getStaticPaths() {
+  return model.archive.flatMap((archiveYear) => [
+    {
+      params: { slug: String(archiveYear.year) },
+      props: { kind: 'year', archiveYear },
+    },
+    ...archiveYear.months.map((archiveMonth) => ({
+      params: { slug: `${archiveYear.year}-${String(archiveMonth.month).padStart(2, '0')}` },
+      props: { kind: 'month', archiveYear, archiveMonth },
+    })),
+  ]);
+}
+
+const props = Astro.props as ArchivePageProps;
+let body: string;
+let title: string;
+
+if (props.kind === 'year') {
+  const { archiveYear } = props;
+  title = `${archiveYear.year}年归档`;
+  body = `
+    <div class="shell"><section class="archive-page">
+      <header class="page-head">
+        <p class="meta"><a href="index.html">完整归档</a></p>
+        <h1>${archiveYear.year}年</h1>
+        <p class="count">${entryCount(archiveYear.months)} 篇</p>
+      </header>
+      <ol class="archive-months">
+        ${archiveYear.months.map((month) => `
+          <li><a href="${monthSlug(archiveYear.year, month.month)}.html"><time datetime="${monthSlug(archiveYear.year, month.month)}">${archiveYear.year}年${month.month}月</time><span>${entryCount([month])} 篇</span></a></li>
+        `).join('')}
+      </ol>
+    </section></div>
+  `;
+} else {
+  const { archiveYear, archiveMonth: month } = props;
+  title = `${archiveYear.year}年${month.month}月归档`;
+  body = `
+    <div class="shell"><section class="archive-page">
+      <header class="page-head">
+        <p class="meta"><a href="${archiveYear.year}.html">${archiveYear.year}年</a></p>
+        <h1><time datetime="${monthSlug(archiveYear.year, month.month)}">${archiveYear.year}年${month.month}月</time></h1>
+        <p class="count">${entryCount([month])} 篇</p>
+      </header>
+      <ul class="archive-days">
+        ${month.days.map((day) => `
+          <li><a href="../daily/${day.date}.html"><time datetime="${day.date}">${day.date}</time><span>${day.count} 篇</span></a></li>
+        `).join('')}
+      </ul>
+    </section></div>
+  `;
+}
+---
+
+<Site title={title} base="" body={body} />

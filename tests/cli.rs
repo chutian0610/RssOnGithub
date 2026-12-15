@@ -252,8 +252,9 @@ fn renders_magazine_home_and_readable_article_day() {
     assert!(!index.contains("feeds/plantegg.xml"));
     assert!(index.contains("2025年4月3日"));
     assert!(index.contains("2025年4月2日"));
-    assert!(index.contains("daily/2025-04-03.html"));
-    assert!(index.contains("daily/2025-04-02.html"));
+    assert!(index.contains(r#"href="archive/2025-04.html""#));
+    assert!(!index.contains("daily/2025-04-03.html"));
+    assert!(!index.contains("daily/2025-04-02.html"));
 
     let day = std::fs::read_to_string(temp.path().join("public/daily/2025-04-03.html")).unwrap();
     assert!(day.contains(r#"<time datetime="2025-04-03">2025年4月3日</time>"#));
@@ -436,6 +437,101 @@ fn renders_source_catalog_with_empty_sources_and_limits_home_entries() {
     assert!(!index.contains(r#"aria-label="订阅 Sample RSS""#));
     assert!(!index.contains(r#"aria-label="订阅 Other RSS""#));
     assert!(!index.contains(r#"aria-label="订阅 Empty RSS""#));
+}
+
+#[test]
+fn renders_yearly_and_monthly_archives_with_limited_home_summary() {
+    let server = Server::start();
+    let temp = tempdir().unwrap();
+    configure_pagination(temp.path(), &server, "");
+    expect_success(&collect(temp.path()));
+
+    let mut model = read_json(temp.path(), "site-model.json");
+    let newest_reference = serde_json::json!({
+        "source_id": model["entries"][0]["source_id"],
+        "entry_id": model["entries"][0]["entry_id"],
+    });
+    let older_reference = serde_json::json!({
+        "source_id": model["entries"][1]["source_id"],
+        "entry_id": model["entries"][1]["entry_id"],
+    });
+    model["entries"][0]["archive_date"] = serde_json::json!("2025-04-03");
+    model["entries"][1]["archive_date"] = serde_json::json!("2024-12-31");
+    model["archive"] = serde_json::json!([
+        archive_year(2025, &[4, 3], &newest_reference),
+        archive_year(2024, &[12, 11], &older_reference),
+    ]);
+    std::fs::write(
+        temp.path().join("site-model.json"),
+        serde_json::to_vec_pretty(&model).unwrap(),
+    )
+    .unwrap();
+    expect_success(&render(temp.path(), "plain", None));
+
+    let archive_index =
+        std::fs::read_to_string(temp.path().join("public/archive/index.html")).unwrap();
+    let year_2025_position = archive_index.find("2025年").unwrap();
+    let year_2024_position = archive_index.find("2024年").unwrap();
+    assert!(year_2025_position < year_2024_position);
+    let month_2025_04_position = archive_index.find("2025年4月").unwrap();
+    let month_2025_03_position = archive_index.find("2025年3月").unwrap();
+    let month_2024_12_position = archive_index.find("2024年12月").unwrap();
+    let month_2024_11_position = archive_index.find("2024年11月").unwrap();
+    assert!(month_2025_04_position < month_2025_03_position);
+    assert!(month_2024_12_position < month_2024_11_position);
+    assert!(archive_index.contains(r#"href="2025.html""#));
+    assert!(archive_index.contains(r#"href="2024.html""#));
+    assert!(archive_index.contains(r#"href="2025-04.html""#));
+    assert!(archive_index.contains(r#"href="2025-03.html""#));
+    assert!(archive_index.contains(r#"href="2024-12.html""#));
+    assert!(archive_index.contains(r#"href="2024-11.html""#));
+    assert!(!temp.path().join("public/archive/2023.html").exists());
+    assert!(!temp.path().join("public/archive/2025-05.html").exists());
+    assert!(!temp.path().join("public/archive/2024-10.html").exists());
+    for month_path in [
+        "2025-04.html",
+        "2025-03.html",
+        "2024-12.html",
+        "2024-11.html",
+    ] {
+        assert!(
+            temp.path()
+                .join("public/archive")
+                .join(month_path)
+                .is_file()
+        );
+    }
+
+    let year = std::fs::read_to_string(temp.path().join("public/archive/2025.html")).unwrap();
+    assert!(
+        year.contains(r#"href="2025-04.html""#),
+        "year archive: {year}"
+    );
+    assert!(!year.contains("archive/2024"));
+    let month = std::fs::read_to_string(temp.path().join("public/archive/2025-04.html")).unwrap();
+    assert!(month.contains(r#"href="../daily/2025-04-01.html""#));
+    assert!(month.contains("1 篇"));
+    let march = std::fs::read_to_string(temp.path().join("public/archive/2025-03.html")).unwrap();
+    assert!(march.contains(r#"href="../daily/2025-03-01.html""#));
+    let old_month =
+        std::fs::read_to_string(temp.path().join("public/archive/2024-12.html")).unwrap();
+    assert!(old_month.contains(r#"href="../daily/2024-12-01.html""#));
+    assert!(temp.path().join("public/daily/2024-12-01.html").is_file());
+    assert!(temp.path().join("public/daily/2025-04-01.html").is_file());
+
+    let index = std::fs::read_to_string(temp.path().join("public/index.html")).unwrap();
+    assert!(index.contains(r#"href="archive/""#));
+    assert!(index.contains(r#"href="archive/2025-04.html""#));
+    assert!(index.contains(r#"href="archive/2025-03.html""#));
+    assert!(index.contains(r#"href="archive/2024-12.html""#));
+    assert!(index.contains("2025年"));
+    assert!(!index.contains("archive-days"));
+    assert_eq!(index.matches(r#"<ul class="archive-summary">"#).count(), 1);
+    assert_eq!(index.matches(r#"href="archive/202"#).count(), 3);
+    assert_eq!(index.matches(r#"href="archive/""#).count(), 1);
+    assert!(!index.contains("2024年11月"));
+    assert!(!index.contains("daily/2025-04-03.html"));
+    assert!(!index.contains("daily/2024-12-31.html"));
 }
 
 #[test]
@@ -630,7 +726,8 @@ fn renders_repository_link_and_updates_rich_rss_build_time() {
     assert!(first_feed_times.contains(&first_page_time));
     assert_eq!(first_feed_times.len(), 2);
     assert!(index.contains("entries/sample/"));
-    assert!(index.contains("daily/"));
+    assert!(index.contains(r#"href="archive/2025-04.html""#));
+    assert!(!index.contains("daily/"));
     assert_ne!(
         first_page_time.to_rfc3339(),
         "1970-01-01T00:00:00+00:00",
@@ -693,8 +790,68 @@ fn renders_rich_source_catalog_with_empty_sources_and_limits_home_entries() {
     assert!(!index.contains(r#"href="feeds/empty.xml""#));
     assert!(!index.contains("data-source-filter"));
     assert!(index.contains("entries/sample/"));
-    assert!(index.contains("daily/"));
+    assert!(index.contains(r#"href="archive/2025-04.html""#));
+    assert!(!index.contains("daily/"));
     assert!(temp.path().join("public/daily/2025-04-03.html").is_file());
+}
+
+#[test]
+#[ignore = "requires npm"]
+fn renders_rich_yearly_and_monthly_archives_with_limited_home_summary() {
+    let server = Server::start();
+    let temp = tempdir().unwrap();
+    configure_pagination(temp.path(), &server, "");
+    expect_success(&collect(temp.path()));
+    let mut model = read_json(temp.path(), "site-model.json");
+    let newest_reference = serde_json::json!({
+        "source_id": model["entries"][0]["source_id"],
+        "entry_id": model["entries"][0]["entry_id"],
+    });
+    let older_reference = serde_json::json!({
+        "source_id": model["entries"][1]["source_id"],
+        "entry_id": model["entries"][1]["entry_id"],
+    });
+    model["entries"][0]["archive_date"] = serde_json::json!("2025-04-03");
+    model["entries"][1]["archive_date"] = serde_json::json!("2024-12-31");
+    model["archive"] = serde_json::json!([
+        archive_year(2025, &[4, 3], &newest_reference),
+        archive_year(2024, &[12, 11], &older_reference),
+    ]);
+    std::fs::write(
+        temp.path().join("site-model.json"),
+        serde_json::to_vec_pretty(&model).unwrap(),
+    )
+    .unwrap();
+    let renderer_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("renderer/rich");
+    expect_success(&render(temp.path(), "rich", Some(&renderer_root)));
+
+    let archive_index =
+        std::fs::read_to_string(temp.path().join("public/archive/index.html")).unwrap();
+    assert!(archive_index.find("2025年").unwrap() < archive_index.find("2024年").unwrap());
+    assert!(archive_index.contains(r#"href="2025.html""#));
+    assert!(archive_index.contains(r#"href="2024.html""#));
+    assert!(archive_index.contains(r#"href="2025-04.html""#));
+    assert!(archive_index.contains(r#"href="2024-12.html""#));
+    let year = std::fs::read_to_string(temp.path().join("public/archive/2025.html")).unwrap();
+    assert!(year.contains(r#"href="2025-04.html""#));
+    assert!(year.contains(r#"href="2025-03.html""#));
+    assert!(temp.path().join("public/archive/2025-03.html").is_file());
+    let month = std::fs::read_to_string(temp.path().join("public/archive/2025-04.html")).unwrap();
+    assert!(month.contains(r#"href="../daily/2025-04-01.html""#));
+    let old_month =
+        std::fs::read_to_string(temp.path().join("public/archive/2024-12.html")).unwrap();
+    assert!(old_month.contains(r#"href="../daily/2024-12-01.html""#));
+    assert!(temp.path().join("public/daily/2024-12-01.html").is_file());
+    assert!(temp.path().join("public/archive/2024-11.html").is_file());
+
+    let index = std::fs::read_to_string(temp.path().join("public/index.html")).unwrap();
+    assert!(index.contains(r#"href="archive/""#));
+    assert!(!index.contains("archive-days"));
+    assert_eq!(index.matches(r#"<ul class="archive-summary">"#).count(), 1);
+    assert_eq!(index.matches(r#"href="archive/202"#).count(), 3);
+    assert_eq!(index.matches(r#"href="archive/""#).count(), 1);
+    assert!(index.contains("entries/sample/"));
+    assert!(!index.contains("daily/"));
 }
 
 #[test]
@@ -844,6 +1001,29 @@ fn set_site_model_generated_at(path: &Path, generated_at: &str) {
         serde_json::to_vec_pretty(&model).unwrap(),
     )
     .unwrap();
+}
+
+fn archive_year(
+    year: i32,
+    months: &[u32],
+    entry_reference: &serde_json::Value,
+) -> serde_json::Value {
+    serde_json::json!({
+        "year": year,
+        "months": months
+            .iter()
+            .map(|month| {
+                serde_json::json!({
+                    "month": month,
+                    "days": [{
+                        "date": format!("{year}-{month:02}-01"),
+                        "count": 1,
+                        "entry_refs": [entry_reference],
+                    }],
+                })
+            })
+            .collect::<Vec<_>>(),
+    })
 }
 
 fn build_time(html: &str) -> DateTime<FixedOffset> {

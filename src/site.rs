@@ -11,7 +11,7 @@ use crate::{
     config::Config,
     extract::xml_text,
     file::write_file,
-    site_model::{ArchiveYear, SiteModel, SiteModelEntry, SiteModelSource},
+    site_model::{ArchiveMonth, ArchiveYear, SiteModel, SiteModelEntry, SiteModelSource},
     state::State,
 };
 
@@ -51,6 +51,7 @@ fn render_plain_at(
     render_source_catalog(model, out, generated_at)?;
     let entry_pages = render_entries(model, out, generated_at)?;
     let date_indexes = render_date_indexes(model, out, generated_at)?;
+    render_archives(model, out, generated_at)?;
     render_home(model, out, generated_at)?;
     write_file(&out.join("site.css"), include_bytes!("site.css"), 0o644)?;
     validate_feeds(out, feeds)?;
@@ -470,7 +471,7 @@ fn render_home(model: &SiteModel, out: &Path, rendered_at: DateTime<Utc>) -> Res
         index.push_str("</li>");
     }
     index.push_str("</ol></section><section class=\"archive\" aria-labelledby=\"archive-heading\"><h2 id=\"archive-heading\">归档</h2>");
-    render_archive(&mut index, &model.archive);
+    render_home_archive(&mut index, &model.archive);
     index.push_str("</section></div>");
 
     write_file(
@@ -499,45 +500,115 @@ fn write_entry_summary(output: &mut String, model: &SiteModel, entry: &SiteModel
     }
 }
 
-fn render_archive(output: &mut String, archive: &[ArchiveYear]) {
-    let newest_year = archive.first().map(|year| year.year);
-    for year in archive {
-        let entry_count = year
-            .months
-            .iter()
-            .flat_map(|month| month.days.iter())
-            .map(|day| day.count)
-            .sum::<usize>();
-        let open = if newest_year == Some(year.year) {
-            " open"
-        } else {
-            ""
-        };
+fn render_archives(model: &SiteModel, out: &Path, rendered_at: DateTime<Utc>) -> Result<()> {
+    let mut index = String::from(
+        "<header class=\"page-head\"><nav aria-label=\"页面导航\"><a href=\"../index.html\">首页</a></nav><h1>完整归档</h1></header><ol class=\"archive-years\">",
+    );
+    for year in &model.archive {
+        let entry_count = archive_entry_count(&year.months);
         let _ = write!(
-            output,
-            "<details class=\"archive-year\"{open}><summary><span>{}年</span><span>{} 篇</span></summary><div class=\"archive-months\">",
-            year.year, entry_count
+            index,
+            "<li><section class=\"archive-year\"><h2><a href=\"{}.html\">{}年</a><span>{} 篇</span></h2><ol class=\"archive-months\">",
+            year.year, year.year, entry_count
         );
         for month in &year.months {
-            let _ = write!(
-                output,
-                "<h3>{}月</h3><ul class=\"archive-days\">",
-                month.month
+            write_archive_month_link(&mut index, year.year, month, "");
+        }
+        index.push_str("</ol></section></li>");
+    }
+    index.push_str("</ol>");
+    write_file(
+        &out.join("archive/index.html"),
+        page("完整归档", &index, "../", rendered_at).as_bytes(),
+        0o644,
+    )?;
+
+    for year in &model.archive {
+        let mut body = format!(
+            "<header class=\"page-head\"><nav aria-label=\"页面导航\"><a href=\"../archive/index.html\">完整归档</a></nav><h1>{}年</h1><p class=\"count\">{} 篇</p></header><ol class=\"archive-months\">",
+            year.year,
+            archive_entry_count(&year.months),
+        );
+        for month in &year.months {
+            write_archive_month_link(&mut body, year.year, month, "");
+        }
+        body.push_str("</ol>");
+        write_file(
+            &out.join(format!("archive/{}.html", year.year)),
+            page(&format!("{}年归档", year.year), &body, "../", rendered_at).as_bytes(),
+            0o644,
+        )?;
+
+        for month in &year.months {
+            let mut body = format!(
+                "<header class=\"page-head\"><nav aria-label=\"页面导航\"><a href=\"{}.html\">{}年</a></nav><h1><time datetime=\"{}-{:02}\">{}年{}月</time></h1><p class=\"count\">{} 篇</p></header><ul class=\"archive-days\">",
+                year.year,
+                year.year,
+                year.year,
+                month.month,
+                year.year,
+                month.month,
+                archive_entry_count(std::slice::from_ref(month)),
             );
             for day in &month.days {
                 let _ = write!(
-                    output,
-                    "<li><a href=\"daily/{}.html\"><time datetime=\"{}\">{}</time><span>{} 篇</span></a></li>",
+                    body,
+                    "<li><a href=\"../daily/{}.html\"><time datetime=\"{}\">{}</time><span>{} 篇</span></a></li>",
                     day.date,
                     day.date,
-                    format_month_day(day.date),
+                    format_date(day.date),
                     day.count
                 );
             }
-            output.push_str("</ul>");
+            body.push_str("</ul>");
+            write_file(
+                &out.join(format!("archive/{}-{:02}.html", year.year, month.month)),
+                page(
+                    &format!("{}年{}月归档", year.year, month.month),
+                    &body,
+                    "../",
+                    rendered_at,
+                )
+                .as_bytes(),
+                0o644,
+            )?;
         }
-        output.push_str("</div></details>");
     }
+    Ok(())
+}
+
+fn write_archive_month_link(output: &mut String, year: i32, month: &ArchiveMonth, base: &str) {
+    let _ = write!(
+        output,
+        "<li><a href=\"{base}{}-{:02}.html\"><time datetime=\"{}-{:02}\">{}年{}月</time><span>{} 篇</span></a></li>",
+        year,
+        month.month,
+        year,
+        month.month,
+        year,
+        month.month,
+        archive_entry_count(std::slice::from_ref(month)),
+    );
+}
+
+fn render_home_archive(output: &mut String, archive: &[ArchiveYear]) {
+    let latest_months = archive
+        .iter()
+        .flat_map(|year| year.months.iter().map(move |month| (year.year, month)))
+        .take(3);
+    output.push_str("<ul class=\"archive-summary\">");
+    for (year, month) in latest_months {
+        write_archive_month_link(output, year, month, "archive/");
+    }
+    output.push_str("</ul><p class=\"archive-more\"><a href=\"archive/\">进入完整归档</a></p>");
+}
+
+fn archive_entry_count(months: &[ArchiveMonth]) -> usize {
+    months
+        .iter()
+        .flat_map(|month| month.days.iter())
+        .map(|day| day.count)
+        .sum()
 }
 
 fn relative_entry_path(entry: &SiteModelEntry) -> String {
@@ -546,10 +617,6 @@ fn relative_entry_path(entry: &SiteModelEntry) -> String {
 
 fn format_date(day: NaiveDate) -> String {
     format!("{}年{}月{}日", day.year(), day.month(), day.day())
-}
-
-fn format_month_day(day: NaiveDate) -> String {
-    format!("{}月{}日", day.month(), day.day())
 }
 
 fn page(title: &str, content: &str, base: &str, rendered_at: DateTime<Utc>) -> String {

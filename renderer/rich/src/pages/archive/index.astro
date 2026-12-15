@@ -1,0 +1,32 @@
+---
+import Site from '../../layouts/Site.astro';
+import model from '../../data/site-model.json';
+import { entryCount, monthSlug } from '../../lib/archive';
+
+const body = `
+  <div class="shell">
+    <section class="archive-page" aria-labelledby="archive-heading">
+      <header class="page-head">
+        <p class="meta"><a href="../index.html">首页</a></p>
+        <h1 id="archive-heading">完整归档</h1>
+      </header>
+      <ol class="archive-years">
+        ${model.archive.map((year) => `
+          <li>
+            <section class="archive-year">
+              <h2><a href="${year.year}.html">${year.year}年</a><span>${entryCount(year.months)} 篇</span></h2>
+              <ol class="archive-months">
+                ${year.months.map((month) => `
+                  <li><a href="${monthSlug(year.year, month.month)}.html"><time datetime="${monthSlug(year.year, month.month)}">${year.year}年${month.month}月</time><span>${entryCount([month])} 篇</span></a></li>
+                `).join('')}
+              </ol>
+            </section>
+          </li>
+        `).join('')}
+      </ol>
+    </section>
+  </div>
+`;
+---
+
+<Site title="完整归档" base="" body={body} />
