@@ -355,6 +355,160 @@ fn renders_repository_link_and_updates_plain_rss_build_time() {
 }
 
 #[test]
+fn renders_aggregate_rss_and_bulk_import_entries_on_the_home_page() {
+    let server = Server::start();
+    let temp = tempdir().unwrap();
+    configure_pagination(temp.path(), &server, "");
+    add_other_source(temp.path(), &server);
+    expect_success(&collect(temp.path()));
+    expect_success(&render(temp.path(), "plain", None));
+
+    let aggregate_data = std::fs::read(temp.path().join("public/rss.xml")).expect("aggregate RSS");
+    let aggregate = Channel::read_from(aggregate_data.as_slice()).unwrap();
+    assert_eq!(aggregate.title(), "RssOnGithub");
+    assert_eq!(aggregate.items().len(), 3);
+    let source_title = |title: &str| {
+        aggregate
+            .items()
+            .iter()
+            .find(|item| item.title() == Some(title))
+            .map(|item| item.source().and_then(|source| source.title()))
+    };
+    assert_eq!(source_title("Newest"), Some(Some("Sample")));
+    assert_eq!(source_title("Rust & RSS"), Some(Some("Other")));
+    assert!(aggregate.items().iter().all(|item| {
+        matches!(
+            item.source().and_then(|source| source.title()),
+            Some("Sample") | Some("Other")
+        )
+    }));
+
+    let index = std::fs::read_to_string(temp.path().join("public/index.html")).unwrap();
+    assert!(index.contains(r#"href="rss.xml""#));
+    assert!(index.contains(">全部 RSS</a>"));
+    assert!(index.contains(r#"href="opml.xml""#));
+    assert!(index.contains(">OPML 导入</a>"));
+}
+
+#[test]
+fn renders_parseable_opml_with_every_configured_source() {
+    let server = Server::start();
+    let temp = tempdir().unwrap();
+    configure_pagination(temp.path(), &server, "");
+    add_other_source(temp.path(), &server);
+    expect_success(&collect(temp.path()));
+    expect_success(&render(temp.path(), "plain", None));
+
+    let opml = std::fs::read_to_string(temp.path().join("public/opml.xml")).unwrap();
+    let mut reader = quick_xml::Reader::from_str(&opml);
+    reader.config_mut().trim_text(true);
+    let mut outlines = Vec::new();
+    loop {
+        match reader.read_event().unwrap() {
+            quick_xml::events::Event::Empty(element) if element.name().as_ref() == b"outline" => {
+                let attributes = element
+                    .attributes()
+                    .map(|attribute| {
+                        let attribute = attribute.unwrap();
+                        (
+                            String::from_utf8_lossy(attribute.key.as_ref()).into_owned(),
+                            String::from_utf8_lossy(attribute.value.as_ref()).into_owned(),
+                        )
+                    })
+                    .collect::<std::collections::HashMap<_, _>>();
+                outlines.push(attributes);
+            }
+            quick_xml::events::Event::Eof => break,
+            _ => {}
+        }
+    }
+
+    assert_eq!(outlines.len(), 2);
+    assert_eq!(
+        outlines[0],
+        std::collections::HashMap::from([
+            ("type".to_owned(), "rss".to_owned()),
+            ("text".to_owned(), "Sample".to_owned()),
+            ("title".to_owned(), "Sample".to_owned()),
+            (
+                "xmlUrl".to_owned(),
+                format!("{}/feeds/sample.xml", site_base_url())
+            ),
+            ("htmlUrl".to_owned(), format!("{}/page-one", server.url)),
+        ])
+    );
+    assert_eq!(
+        outlines[1],
+        std::collections::HashMap::from([
+            ("type".to_owned(), "rss".to_owned()),
+            ("text".to_owned(), "Other".to_owned()),
+            ("title".to_owned(), "Other".to_owned()),
+            (
+                "xmlUrl".to_owned(),
+                format!("{}/feeds/other.xml", site_base_url())
+            ),
+            ("htmlUrl".to_owned(), format!("{}/articles", server.url)),
+        ])
+    );
+}
+
+fn site_base_url() -> &'static str {
+    "https://github.victorchu.info/RssOnGithub"
+}
+
+#[test]
+fn aggregate_rss_keeps_the_most_recent_100_entries() {
+    let server = Server::start();
+    let temp = tempdir().unwrap();
+    configure_pagination(temp.path(), &server, "");
+    let config = temp.path().join("sources.yml");
+    let dated_config = std::fs::read_to_string(&config)
+        .unwrap()
+        .replace("/page-one", "/dated-page-one")
+        .replace("/page-two", "/dated-page-two");
+    std::fs::write(config, dated_config).unwrap();
+    expect_success(&collect(temp.path()));
+
+    let mut model = read_json(temp.path(), "site-model.json");
+    let newest = model["entries"][0].clone();
+    let mut entries = vec![newest.clone()];
+    for number in 1..101 {
+        let mut entry = newest.clone();
+        entry["entry_id"] = serde_json::json!(format!("{:064x}", number));
+        entry["url"] = serde_json::json!(format!("{}/aggregate-{}", server.url, number));
+        entries.push(entry);
+    }
+    model["entries"] = serde_json::json!(entries);
+    model["latest"] = serde_json::json!([{
+        "source_id": "sample",
+        "entry_id": newest["entry_id"],
+    }]);
+    model["archive"] = serde_json::json!([]);
+    std::fs::write(
+        temp.path().join("site-model.json"),
+        serde_json::to_vec_pretty(&model).unwrap(),
+    )
+    .unwrap();
+
+    expect_success(&render(temp.path(), "plain", None));
+    let aggregate_data = std::fs::read(temp.path().join("public/rss.xml")).unwrap();
+    let aggregate = Channel::read_from(aggregate_data.as_slice()).unwrap();
+    assert_eq!(aggregate.items().len(), 100);
+    assert_eq!(aggregate.items()[0].title(), Some("Newest"));
+    assert!(
+        aggregate
+            .items()
+            .iter()
+            .all(|item| item.source().and_then(|source| source.title()) == Some("Sample"))
+    );
+
+    let render = read_json(temp.path(), "render.json");
+    assert_eq!(render["entries"], 101);
+    assert_eq!(render["entry_pages"], 101);
+    assert_eq!(read_feed(temp.path()).items().len(), 100);
+}
+
+#[test]
 fn reports_all_sources_failed_without_overwriting_history() {
     let server = Server::start();
     let temp = tempdir().unwrap();
@@ -417,6 +571,10 @@ fn renders_repository_link_and_updates_rich_rss_build_time() {
     let index = std::fs::read_to_string(temp.path().join("public/index.html")).unwrap();
     assert!(index.contains(r#"href="https://github.com/chutian0610/RssOnGithub""#));
     assert!(index.contains(">GitHub 仓库</a>"));
+    assert!(index.contains(r#"href="rss.xml""#));
+    assert!(index.contains(">全部 RSS</a>"));
+    assert!(index.contains(r#"href="opml.xml""#));
+    assert!(index.contains(">OPML 导入</a>"));
     assert!(index.contains(r#"<time class="build-time" datetime=""#));
     assert!(index.contains("Asia/Shanghai"));
     let first_page_time = build_time(&index);

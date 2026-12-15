@@ -1643,6 +1643,7 @@ dependencies = [
  "clap",
  "futures-util",
  "html-escape",
+ "quick-xml",
  "regex",
  "reqwest",
  "rss",

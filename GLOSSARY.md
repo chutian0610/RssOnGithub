@@ -98,5 +98,5 @@ _Avoid_: 前端渲染 action、构建
 
 **发布产物**
 
-一次**渲染**生成的 HTML、CSS 和 RSS 文件集合。
+一次**渲染**生成的 HTML、CSS、RSS 和 OPML 文件集合。
 _Avoid_: 结果、输出目录

@@ -18,7 +18,9 @@ const body = `
           ${sourceIds.map((id) => `<button type="button" data-source-filter="${escapeHtml(id)}">${escapeHtml(sourceTitle.get(id))}</button>`).join('')}
         </div>
         <nav class="rss-links" aria-label="RSS 订阅">
+          <a href="rss.xml">全部 RSS</a>
           ${model.sources.map((source) => `<a href="feeds/${escapeHtml(source.id)}.xml">${escapeHtml(source.title)} RSS</a>`).join('')}
+          <a href="opml.xml" download="opml.xml">OPML 导入</a>
         </nav>
       </div>
     </header>

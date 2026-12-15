@@ -5,13 +5,13 @@ use std::path::Path;
 use anyhow::{Context, Result, ensure};
 use chrono::{DateTime, Datelike, NaiveDate, SecondsFormat, Utc};
 use html_escape::{encode_double_quoted_attribute, encode_text};
-use rss::{Channel, ChannelBuilder, Guid, ItemBuilder};
+use rss::{Channel, ChannelBuilder, Guid, ItemBuilder, Source};
 
 use crate::{
     config::Config,
     extract::xml_text,
     file::write_file,
-    site_model::{ArchiveYear, SiteModel, SiteModelEntry},
+    site_model::{ArchiveYear, SiteModel, SiteModelEntry, SiteModelSource},
     state::State,
 };
 
@@ -46,6 +46,8 @@ fn render_plain_at(
     generated_at: DateTime<Utc>,
 ) -> Result<RenderedSite> {
     let feeds = render_feeds(model, out, generated_at)?;
+    render_aggregate_feed(model, out, generated_at)?;
+    render_opml(model, out)?;
     let entry_pages = render_entries(model, out, generated_at)?;
     let date_indexes = render_date_indexes(model, out, generated_at)?;
     render_home(model, out, generated_at)?;
@@ -70,8 +72,10 @@ fn render_rich_at(
     rendered_at: DateTime<Utc>,
 ) -> Result<RenderedSite> {
     let rendered = tempfile::tempdir().context("create rendered site staging directory")?;
-    rich::render(model, rendered.path(), renderer_root, rendered_at)?;
     let feeds = render_feeds(model, rendered.path(), rendered_at)?;
+    render_aggregate_feed(model, rendered.path(), rendered_at)?;
+    render_opml(model, rendered.path())?;
+    rich::render(model, rendered.path(), renderer_root, rendered_at)?;
     validate_feeds(rendered.path(), feeds)?;
     rich::replace_output(rendered.path(), out)?;
     let entry_pages = model.entries.len();
@@ -211,29 +215,7 @@ fn render_feeds(model: &SiteModel, out: &Path, rendered_at: DateTime<Utc>) -> Re
             .iter()
             .filter(|entry| entry.source_id == source.id)
             .take(100)
-            .map(|entry| {
-                ItemBuilder::default()
-                    .title(xml_text(&entry.title))
-                    .link(entry.url.clone())
-                    .guid(Guid {
-                        value: entry.entry_id.clone(),
-                        permalink: false,
-                    })
-                    .pub_date(
-                        entry
-                            .published_at
-                            .unwrap_or(entry.first_seen_at)
-                            .to_rfc2822(),
-                    )
-                    .description(entry.summary_html.clone())
-                    .content(
-                        entry
-                            .content_html
-                            .clone()
-                            .filter(|_| source.content_enabled),
-                    )
-                    .build()
-            })
+            .map(|entry| source_feed_item(entry, source))
             .collect::<Vec<_>>();
         let channel = ChannelBuilder::default()
             .title(xml_text(&source.title))
@@ -276,6 +258,86 @@ fn validate_feeds(out: &Path, expected: usize) -> Result<()> {
         Channel::read_from(&data[..])
             .with_context(|| format!("validate RSS feed {}", feed.display()))?;
     }
+    Ok(())
+}
+
+fn render_aggregate_feed(model: &SiteModel, out: &Path, rendered_at: DateTime<Utc>) -> Result<()> {
+    let items = model
+        .entries
+        .iter()
+        .take(100)
+        .map(|entry| {
+            let source = model
+                .source(&entry.source_id)
+                .expect("site model validates entry sources");
+            aggregate_item(entry, source)
+        })
+        .collect::<Vec<_>>();
+    let channel = ChannelBuilder::default()
+        .title("RssOnGithub")
+        .link(REPOSITORY_URL)
+        .description("全部来源的文章更新")
+        .last_build_date(rendered_at.to_rfc2822())
+        .items(items)
+        .build();
+    write_file(&out.join("rss.xml"), channel.to_string().as_bytes(), 0o644)?;
+
+    let aggregate_data = fs::read(out.join("rss.xml"))?;
+    Channel::read_from(aggregate_data.as_slice()).context("validate aggregate RSS")?;
+    Ok(())
+}
+
+fn aggregate_item(entry: &SiteModelEntry, source: &SiteModelSource) -> rss::Item {
+    let mut item = source_feed_item(entry, source);
+    item.source = Some(Source {
+        url: source.url.clone(),
+        title: Some(xml_text(&source.title)),
+    });
+    item
+}
+
+fn source_feed_item(entry: &SiteModelEntry, source: &SiteModelSource) -> rss::Item {
+    ItemBuilder::default()
+        .title(xml_text(&entry.title))
+        .link(entry.url.clone())
+        .guid(Guid {
+            value: entry.entry_id.clone(),
+            permalink: false,
+        })
+        .pub_date(
+            entry
+                .published_at
+                .unwrap_or(entry.first_seen_at)
+                .to_rfc2822(),
+        )
+        .description(entry.summary_html.clone())
+        .content(
+            entry
+                .content_html
+                .clone()
+                .filter(|_| source.content_enabled),
+        )
+        .build()
+}
+
+fn render_opml(model: &SiteModel, out: &Path) -> Result<()> {
+    let mut outlines = String::new();
+    for source in &model.sources {
+        let title = xml_text(&source.title);
+        let site_url = xml_text(&source.url);
+        let feed_url = format!("{SITE_BASE_URL}feeds/{}.xml", source.id);
+        let title = encode_double_quoted_attribute(&title);
+        let site_url = encode_double_quoted_attribute(&site_url);
+        let feed_url = encode_double_quoted_attribute(&feed_url);
+        write!(
+            outlines,
+            "<outline type=\"rss\" text=\"{title}\" title=\"{title}\" xmlUrl=\"{feed_url}\" htmlUrl=\"{site_url}\"/>"
+        )?;
+    }
+    let opml = format!(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<opml version=\"2.0\"><head><title>RssOnGithub Feeds</title></head><body>{outlines}</body></opml>\n"
+    );
+    write_file(&out.join("opml.xml"), opml.as_bytes(), 0o644)?;
     Ok(())
 }
 
@@ -345,7 +407,7 @@ fn render_date_indexes(model: &SiteModel, out: &Path, rendered_at: DateTime<Utc>
 
 fn render_home(model: &SiteModel, out: &Path, rendered_at: DateTime<Utc>) -> Result<()> {
     let mut index = String::from(
-        "<header class=\"masthead\"><div class=\"brand\"><h1>RssOnGithub</h1><p>每天收录可订阅的技术写作</p></div><nav aria-label=\"RSS 订阅\"><ul class=\"feeds\">",
+        "<header class=\"masthead\"><div class=\"brand\"><h1>RssOnGithub</h1><p>每天收录可订阅的技术写作</p></div><nav aria-label=\"RSS 订阅\"><ul class=\"feeds\"><li><a href=\"rss.xml\" aria-label=\"订阅全部来源 RSS\">全部 RSS</a></li>",
     );
     for source in &model.sources {
         let feed_path = format!("feeds/{}.xml", source.id);
@@ -356,6 +418,9 @@ fn render_home(model: &SiteModel, out: &Path, rendered_at: DateTime<Utc>) -> Res
             "<li><a href=\"{feed_path}\" aria-label=\"订阅 {source_attribute} RSS\">{source_text} RSS</a></li>"
         )?;
     }
+    index.push_str(
+        "<li><a href=\"opml.xml\" download=\"opml.xml\" aria-label=\"下载 OPML 批量导入文件\">OPML 导入</a></li>",
+    );
     index.push_str("</ul></nav></header><div class=\"home-layout\"><section aria-labelledby=\"latest-heading\"><h2 id=\"latest-heading\">最新条目</h2><ol class=\"latest\">");
 
     for reference in &model.latest {
@@ -465,6 +530,7 @@ fn page(title: &str, content: &str, base: &str, rendered_at: DateTime<Utc>) -> S
 }
 
 const REPOSITORY_URL: &str = "https://github.com/chutian0610/RssOnGithub";
+const SITE_BASE_URL: &str = "https://github.victorchu.info/RssOnGithub/";
 
 fn rendered_at_attribute(rendered_at: DateTime<Utc>) -> String {
     rendered_at
