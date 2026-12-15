@@ -1,0 +1,90 @@
+src/site.css
+  s_d9d8e12c7ad680::t_50e8fb88b29883 154-187
+tests/cli.rs
+  s_d9d8e12c7ad680::t_11a2264cf6a599 672-677,682
+  s_d9d8e12c7ad680::t_2c7e1f54529524 421
+  s_d9d8e12c7ad680::t_b72926fbfac963 250-252
+  s_d9d8e12c7ad680::t_7666414d60a9a5 418-420
+  s_d9d8e12c7ad680::t_c5b94469b0ebc3 681,695-697
+  s_d9d8e12c7ad680::t_6a8a6ad1328e6d 422,424
+  s_d9d8e12c7ad680::t_fee0e8783ae459 678-680
+  s_d9d8e12c7ad680::t_505cca25928d35 436-438
+  s_d9d8e12c7ad680::t_cdcfacba0dfc37 652-671,683-694,698-699,797
+  s_d9d8e12c7ad680::t_0a6ba2b1fc1fed 392-417,423,425-435,787-792
+  s_d9d8e12c7ad680::t_bd01daadc806d9 651
+  s_d9d8e12c7ad680::t_e578781d310f43 793-796
+  s_d9d8e12c7ad680::t_0946ece11df51a 798
+renderer/rich/src/pages/sources/index.astro
+  s_d9d8e12c7ad680::t_2ddc5be3f98d64 1-47
+GLOSSARY.md
+  s_d9d8e12c7ad680::t_96aa401d3c2b68 11-15
+renderer/rich/src/pages/index.astro
+  s_d9d8e12c7ad680::t_b143717ac0316a 15-16
+src/site.rs
+  s_d9d8e12c7ad680::t_924138cd118eb6 345
+  s_d9d8e12c7ad680::t_c5260d8e7e7590 358-359
+  s_d9d8e12c7ad680::t_858635cafd35fb 51,346-354,356-357,360-390,457
+  s_d9d8e12c7ad680::t_eca9af40d7bd8f 355
+README.md
+  s_d9d8e12c7ad680::t_96aa401d3c2b68 15,17
+renderer/rich/src/styles/global.css
+  s_d9d8e12c7ad680::t_f0d816fa58f463 224-256
+  s_3564afdd08eb7f::t_8f52aa5c9abf13 257
+renderer/rich/astro.config.mjs
+  s_d9d8e12c7ad680::t_6b6040bf663ae5 9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "8657c1b8c452d08b1ef1d14a57bf3fdc8a229fc2",
+  "prompts": {},
+  "sessions": {
+    "s_3564afdd08eb7f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27811-33d5-7181-b2c2-d6fd37178509",
+        "model": "minimax-cn/MiniMax-M3.1-Flash"
+      },
+      "human_author": "victorchu <victorchu0610@outlook.com>"
+    },
+    "s_d9d8e12c7ad680": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26411-cf16-7de3-b8e0-7cd06208ad7f",
+        "model": "zcode/GLM-5.3-Flash"
+      },
+      "human_author": "victorchu <victorchu0610@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_0a6ba2b1fc1fed": 100,
+    "t_11a2264cf6a599": 100,
+    "t_1c0779d936bfaf": 100,
+    "t_20e99f0fce3f8c": 100,
+    "t_210d8501685a84": 100,
+    "t_2c7e1f54529524": 100,
+    "t_2d162728de6c5a": 100,
+    "t_2ddc5be3f98d64": 100,
+    "t_40a9fba7933fca": 100,
+    "t_4268df0ff2a1ed": 100,
+    "t_505cca25928d35": 100,
+    "t_50e8fb88b29883": 100,
+    "t_566ece2b5a5ee3": 100,
+    "t_6a8a6ad1328e6d": 100,
+    "t_6b6040bf663ae5": 100,
+    "t_7666414d60a9a5": 100,
+    "t_858635cafd35fb": 100,
+    "t_924138cd118eb6": 100,
+    "t_96aa401d3c2b68": 100,
+    "t_b143717ac0316a": 100,
+    "t_b72926fbfac963": 100,
+    "t_c5260d8e7e7590": 100,
+    "t_c5b94469b0ebc3": 100,
+    "t_cdcfacba0dfc37": 100,
+    "t_dbc8f3525f253f": 100,
+    "t_eca9af40d7bd8f": 100,
+    "t_ed7dd7d1288eb8": 100,
+    "t_f0d816fa58f463": 100,
+    "t_fee0e8783ae459": 100
+  }
+}
