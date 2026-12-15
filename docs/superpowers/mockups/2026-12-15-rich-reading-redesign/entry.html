@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>条目页 mockup | RssOnGithub 阅读重设计</title>
+  <link rel="stylesheet" href="mockup.css">
+</head>
+<body>
+  <a class="github-corner" href="#" aria-label="在 GitHub 查看源码">
+    <svg width="72" height="72" viewBox="0 0 250 250" aria-hidden="true">
+      <path d="M0,0 L115,115 L130,115 L142,142 L250,250 L250,0 Z" />
+      <path
+        class="octo-arm"
+        d="M128.3,109.0 C113.8,99.7 119.0,89.6 119.0,89.6 C122.0,82.7 120.5,78.6 120.5,78.6 C119.2,72.0 123.4,76.3 123.4,76.3 C127.3,80.9 125.5,87.3 125.5,87.3 C122.9,97.6 130.6,101.9 134.4,103.2"
+        fill="currentColor"
+      />
+      <path
+        class="octo-body"
+        d="M115.0,115.0 C114.9,115.1 118.7,116.5 119.8,115.4 L133.7,101.6 C136.9,99.2 139.9,98.4 142.2,98.6 C133.8,88.0 127.5,74.4 143.8,58.0 C148.5,53.4 154.0,51.2 159.7,51.0 C160.3,49.4 163.2,43.6 171.4,40.1 C171.4,40.1 176.1,42.5 178.8,56.2 C183.1,58.6 187.2,61.8 190.9,65.4 C194.5,69.0 197.7,73.2 200.1,77.6 C213.8,80.2 216.3,84.9 216.3,84.9 C212.7,93.1 206.9,96.0 205.4,96.6 C205.1,102.4 203.0,107.8 198.3,112.5 C181.9,128.9 168.3,122.5 157.7,114.1 C157.9,116.9 156.7,120.9 152.7,124.9 L141.0,136.5 C139.8,137.7 141.6,141.9 141.8,141.8 Z"
+        fill="currentColor"
+      />
+    </svg>
+  </a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="wordmark" href="index.html">Rss<span>On</span>Github</a>
+      <nav class="topnav" aria-label="站点导航">
+        <a href="index.html">阅读</a>
+        <a href="source.html">来源</a>
+        <a href="entry.html">归档</a>
+        <a href="#">RSS</a>
+        <a href="#">OPML</a>
+      </nav>
+    </div>
+    <div class="topbar-inner build-row">
+      <p>长文阅读</p>
+      <time datetime="2026-12-15T17:51:15+08:00">RSS 生成于 2026年12月15日 17:51</time>
+    </div>
+  </header>
+
+  <main class="entry-main">
+    <aside class="entry-rail" aria-label="文章导航">
+      <div class="entry-sticky">
+        <p class="entry-rail-label">目录</p>
+        <nav aria-label="文章目录">
+          <ol>
+            <li><a href="#phenomenon">现象</a></li>
+            <li><a href="#steps">重现步骤</a></li>
+            <li><a href="#data">实测数据</a></li>
+            <li><a href="#cause">根因</a></li>
+          </ol>
+        </nav>
+        <div class="entry-return">
+          <a href="source.html">返回 plantegg</a>
+          <a href="index.html">返回首页</a>
+        </div>
+      </div>
+    </aside>
+
+    <article class="entry-page">
+      <header class="entry-header">
+        <p class="entry-meta">
+          <a href="source.html">plantegg</a>
+          <time datetime="2026-11-18">2026年11月18日</time>
+        </p>
+        <h1>为什么你的连接不均衡了？——一次 LVS + Redis 的复现与根因定位</h1>
+        <p>两个 Redis 挂在 LVS 后面，客户端用 Jedis 连接池访问，一切正常。直到某天其中一个 Redis 的 CPU 被抢占、开始变慢，流量反而开始往慢节点上堆。</p>
+      </header>
+
+      <div class="entry-body">
+        <h2 id="phenomenon">现象</h2>
+        <p>负载均衡背后有两个节点，一个 CPU 90%，另一个 5%。监控上连接是均衡的，IPVS 的连接数也是 1:1，但 CPU 就是不平。客户反复追问，运维查遍 LVS 配置、健康检查和权重，最后往往不了了之。</p>
+        <p>这篇文章用一套完整的实验把现象复现出来，再回到 commons-pool 的源码里找原因。核心区别在于连接数和请求量：前者由创建与销毁时机决定，后者由连接池的借用顺序决定。</p>
+
+        <h2 id="steps">重现步骤</h2>
+        <p>测试机使用 Rocky Linux 8.10。用 network namespace 隔离客户端和两个 Redis，保证客户端只能走 VIP。</p>
+        <pre><code>ipvsadm -A -t &lt;VIP&gt;:6380 -s rr
+ipvsadm -a -t &lt;VIP&gt;:6380 -r &lt;RS1&gt;:6379 -m
+ipvsadm -a -t &lt;VIP&gt;:6380 -r &lt;RS2&gt;:6380 -m
+
+redis-server --port 6379 --timeout 0
+redis-server --port 6380 --timeout 0</code></pre>
+        <p>客户端使用 Jedis 3.9.0，连接池配置 <code>maxTotal=200</code>、<code>maxIdle=100</code>、<code>minIdle=100</code>。高峰把池打满，低谷回落到 100，这样“取空—补充”的循环才会发生。</p>
+
+        <h2 id="data">实测数据</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>实验</th><th>池策略</th><th>慢节点</th><th>r1 / r2 连接</th><th>倾斜比</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>基线</td><td>LIFO</td><td>无</td><td>70.8 / 83.3</td><td>0.85</td></tr>
+              <tr><td>实验</td><td>LIFO</td><td>CPU 抢占</td><td>102.8 / 63.4</td><td><strong>1.62</strong></td></tr>
+              <tr><td>对照</td><td>FIFO</td><td>CPU 抢占</td><td>75.9 / 85.3</td><td>0.89</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>同一份 CPU 抢占，LIFO 下慢节点连接堆积；改成 FIFO 后，倾斜消失，比值回到基线噪声范围内。</p>
+
+        <h2 id="cause">根因</h2>
+        <p>commons-pool 的 LIFO 空闲队列会把最近归还的连接放在下一次借用的最前面。慢节点的连接归还更晚，也就更容易被再次取走，形成“慢 → 归还晚 → 更忙 → 更慢”的正反馈。</p>
+        <blockquote>连接总数完全均衡，不代表请求量也均衡。池的归还顺序正在悄悄改变每个节点承担的负载。</blockquote>
+      </div>
+
+      <footer class="entry-actions">
+        <a class="original" href="#" rel="noopener noreferrer">阅读原文</a>
+        <a href="source.html">返回 plantegg</a>
+        <a href="index.html">返回首页</a>
+      </footer>
+    </article>
+  </main>
+
+  <footer class="mock-footer">
+    <p>静态排版 mockup · 目录在宽屏显示，窄屏保留返回路径</p>
+    <button type="button" data-theme-toggle>换深色</button>
+  </footer>
+
+  <script>
+    const toggle = document.querySelector('[data-theme-toggle]');
+    toggle?.addEventListener('click', () => {
+      const dark = document.documentElement.dataset.theme === 'dark';
+      document.documentElement.dataset.theme = dark ? 'light' : 'dark';
+      toggle.textContent = dark ? '换深色' : '换浅色';
+    });
+  </script>
+</body>
+</html>
