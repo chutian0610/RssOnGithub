@@ -1,6 +1,6 @@
 use std::{cmp::Reverse, collections::BTreeMap, fs, path::Path};
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result, bail, ensure};
 use chrono::{DateTime, Datelike, NaiveDate, Utc};
 use html_escape::encode_text;
 use serde::{Deserialize, Serialize};
@@ -258,6 +258,17 @@ impl SiteModel {
             .iter()
             .map(|source| source.id.as_str())
             .collect::<Vec<_>>();
+        for source in &self.sources {
+            ensure!(
+                !source.id.is_empty()
+                    && source
+                        .id
+                        .bytes()
+                        .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-'),
+                "invalid source id {:?}; use lowercase ASCII letters, digits, and hyphens",
+                source.id
+            );
+        }
         if source_ids.len()
             != source_ids
                 .iter()

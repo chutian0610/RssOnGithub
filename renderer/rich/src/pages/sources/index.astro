@@ -1,12 +1,13 @@
 ---
 import Site from '../../layouts/Site.astro';
 import model from '../../data/site-model.json';
+import { sourceEntries } from '../../lib/source';
 import { escapeHtml } from '../../lib/html';
 
-const sourceEntries = new Map(
+const entriesBySource = new Map(
   model.sources.map((source) => [
     source.id,
-    model.entries.filter((entry) => entry.source_id === source.id),
+    sourceEntries(model.entries, source.id),
   ]),
 );
 
@@ -22,7 +23,7 @@ const body = `
     </header>
     <ol class="sources">
       ${model.sources.map((source) => {
-        const entries = sourceEntries.get(source.id) ?? [];
+        const entries = entriesBySource.get(source.id) ?? [];
         const latest = entries.reduce(
           (current, entry) => (!current || entry.archive_date > current.archive_date ? entry : current),
           undefined,
@@ -33,6 +34,7 @@ const body = `
             <p class="count">${entries.length} 篇</p>
             ${latest ? `<p class="meta">最近更新<time datetime="${latest.archive_date}">${latest.archive_date}</time></p>` : '<p class="meta">暂无条目</p>'}
             <nav aria-label="${escapeHtml(source.title)} 订阅">
+              <a href="${escapeHtml(source.id)}.html">阅读</a>
               <a href="../feeds/${escapeHtml(source.id)}.xml">RSS</a>
               <a href="${escapeHtml(source.url)}" rel="noopener noreferrer">原文站点</a>
             </nav>

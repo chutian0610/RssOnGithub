@@ -1,6 +1,6 @@
-use std::fmt::Write as _;
 use std::fs;
 use std::path::Path;
+use std::{cmp::Reverse, collections::BTreeMap, fmt::Write as _};
 
 use anyhow::{Context, Result, ensure};
 use chrono::{DateTime, Datelike, NaiveDate, SecondsFormat, Utc};
@@ -49,6 +49,7 @@ fn render_plain_at(
     render_aggregate_feed(model, out, generated_at)?;
     render_opml(model, out)?;
     render_source_catalog(model, out, generated_at)?;
+    render_source_pages(model, out, generated_at)?;
     let entry_pages = render_entries(model, out, generated_at)?;
     let date_indexes = render_date_indexes(model, out, generated_at)?;
     render_archives(model, out, generated_at)?;
@@ -374,9 +375,10 @@ fn render_source_catalog(model: &SiteModel, out: &Path, rendered_at: DateTime<Ut
         } else {
             body.push_str("<p class=\"meta\">暂无条目</p>");
         }
+        let reading_attribute = encode_double_quoted_attribute(&source.id);
         let _ = write!(
             body,
-            "<nav aria-label=\"{source_attribute} 订阅\"><a href=\"{feed_attribute}\" aria-label=\"订阅 {source_attribute} RSS\">RSS</a><a href=\"{site_attribute}\" rel=\"noopener noreferrer\">原文站点</a></nav></li>"
+            "<nav aria-label=\"{source_attribute} 阅读\"><a href=\"{reading_attribute}.html\" aria-label=\"打开 {source_attribute} 阅读视图\">阅读</a><a href=\"{feed_attribute}\" aria-label=\"订阅 {source_attribute} RSS\">RSS</a><a href=\"{site_attribute}\" rel=\"noopener noreferrer\">原文站点</a></nav></li>"
         );
     }
     body.push_str("</ol>");
@@ -386,6 +388,100 @@ fn render_source_catalog(model: &SiteModel, out: &Path, rendered_at: DateTime<Ut
         page("来源目录", &body, "../", rendered_at).as_bytes(),
         0o644,
     )?;
+    Ok(())
+}
+
+fn render_source_pages(model: &SiteModel, out: &Path, rendered_at: DateTime<Utc>) -> Result<()> {
+    for source in &model.sources {
+        let entries = source_entries(model, &source.id);
+        let months = source_archive_months(model, &source.id);
+        let source_text = encode_text(&source.title);
+        let source_attribute = encode_double_quoted_attribute(&source.title);
+        let source_id_attribute = encode_double_quoted_attribute(&source.id);
+        let mut body = format!(
+            "<header class=\"page-head\"><nav aria-label=\"页面导航\"><a href=\"index.html\">来源目录</a></nav><h1>{source_text}</h1><p class=\"count\">{} 篇</p><nav aria-label=\"{source_attribute} 订阅\"><ul class=\"feeds\"><li><a href=\"../feeds/{}.xml\" aria-label=\"订阅 {source_attribute} RSS\">RSS</a></li><li><a href=\"{}\" rel=\"noopener noreferrer\">原文站点</a></li></ul></nav></header>",
+            entries.len(),
+            source_id_attribute,
+            encode_double_quoted_attribute(&source.url),
+        );
+
+        if !months.is_empty() {
+            body.push_str("<nav class=\"source-months\" aria-label=\"月度归档\"><ol>");
+            for (year, month) in &months {
+                let _ = write!(
+                    body,
+                    "<li><a href=\"{source_id_attribute}/archive/{}-{:02}.html\"><time datetime=\"{}-{:02}\">{}年{}月</time><span>{} 篇</span></a></li>",
+                    *year,
+                    *month,
+                    *year,
+                    *month,
+                    *year,
+                    *month,
+                    source_month_entry_count(model, *year, *month, &source.id),
+                );
+            }
+            body.push_str("</ol></nav>");
+        }
+
+        if entries.is_empty() {
+            body.push_str("<p class=\"empty\">暂无条目</p>");
+        } else {
+            body.push_str("<ol class=\"articles\">");
+            for entry in entries {
+                body.push_str("<li>");
+                write_entry_summary(&mut body, model, entry, "../");
+                body.push_str("</li>");
+            }
+            body.push_str("</ol>");
+        }
+
+        write_file(
+            &out.join(format!("sources/{}.html", source.id)),
+            page(&source.title, &body, "../", rendered_at).as_bytes(),
+            0o644,
+        )?;
+
+        for (year, month) in months {
+            let month_entries = source_month_entries(model, year, month, &source.id);
+            let mut month_body = format!(
+                "<header class=\"page-head\"><nav aria-label=\"页面导航\"><a href=\"../../{}.html\">{}</a><a href=\"../../index.html\">来源目录</a></nav><h1><time datetime=\"{}-{:02}\">{}年{}月</time></h1><p class=\"count\">{} 篇</p></header><div class=\"source-days\">",
+                source_id_attribute,
+                source_text,
+                year,
+                month,
+                year,
+                month,
+                month_entries.len(),
+            );
+            for (date, entries) in month_entries {
+                month_body.push_str(&format!(
+                    "<section class=\"source-day\"><h2><a href=\"../../../daily/{date}.html\"><time datetime=\"{date}\">{}</time></a></h2><ol class=\"articles\">",
+                    format_date(date),
+                ));
+                for entry in entries {
+                    month_body.push_str("<li>");
+                    write_entry_reference(&mut month_body, model, entry, "../../../");
+                    month_body.push_str("</li>");
+                }
+                month_body.push_str("</ol></section>");
+            }
+            month_body.push_str("</div>");
+            write_file(
+                &out.join(format!(
+                    "sources/{}/archive/{}-{:02}.html",
+                    source.id, year, month,
+                )),
+                page(
+                    &format!("{} | {}年{}月", source.title, year, month),
+                    &month_body,
+                    "../../../",
+                    rendered_at,
+                )
+                .as_bytes(),
+                0o644,
+            )?;
+        }
+    }
     Ok(())
 }
 
@@ -483,6 +579,22 @@ fn render_home(model: &SiteModel, out: &Path, rendered_at: DateTime<Utc>) -> Res
 }
 
 fn write_entry_summary(output: &mut String, model: &SiteModel, entry: &SiteModelEntry, base: &str) {
+    write_entry_heading(output, model, entry, base);
+    if let Some(summary) = &entry.summary_html {
+        output.push_str(&format!("<div class=\"excerpt\">{summary}</div>"));
+    }
+}
+
+fn write_entry_reference(
+    output: &mut String,
+    model: &SiteModel,
+    entry: &SiteModelEntry,
+    base: &str,
+) {
+    write_entry_heading(output, model, entry, base);
+}
+
+fn write_entry_heading(output: &mut String, model: &SiteModel, entry: &SiteModelEntry, base: &str) {
     let source = model
         .source(&entry.source_id)
         .expect("site model validates entry sources");
@@ -495,9 +607,6 @@ fn write_entry_summary(output: &mut String, model: &SiteModel, entry: &SiteModel
         encode_double_quoted_attribute(&format!("{base}{}", relative_entry_path(entry))),
         encode_text(&entry.title),
     );
-    if let Some(summary) = &entry.summary_html {
-        output.push_str(&format!("<div class=\"excerpt\">{summary}</div>"));
-    }
 }
 
 fn render_archives(model: &SiteModel, out: &Path, rendered_at: DateTime<Utc>) -> Result<()> {
@@ -609,6 +718,59 @@ fn archive_entry_count(months: &[ArchiveMonth]) -> usize {
         .flat_map(|month| month.days.iter())
         .map(|day| day.count)
         .sum()
+}
+
+fn source_entries<'a>(model: &'a SiteModel, source_id: &str) -> Vec<&'a SiteModelEntry> {
+    model
+        .entries
+        .iter()
+        .filter(|entry| entry.source_id == source_id)
+        .collect()
+}
+
+fn source_archive_months(model: &SiteModel, source_id: &str) -> Vec<(i32, u32)> {
+    let months = source_entries(model, source_id)
+        .into_iter()
+        .map(|entry| {
+            (
+                (
+                    Reverse(entry.archive_date.year()),
+                    entry.archive_date.month(),
+                ),
+                (),
+            )
+        })
+        .collect::<BTreeMap<(Reverse<i32>, u32), ()>>();
+    months
+        .into_keys()
+        .map(|(Reverse(year), month)| (year, month))
+        .collect()
+}
+
+fn source_month_entry_count(model: &SiteModel, year: i32, month: u32, source_id: &str) -> usize {
+    source_entries(model, source_id)
+        .iter()
+        .filter(|entry| entry.archive_date.year() == year && entry.archive_date.month() == month)
+        .count()
+}
+
+fn source_month_entries<'a>(
+    model: &'a SiteModel,
+    year: i32,
+    month: u32,
+    source_id: &str,
+) -> Vec<(NaiveDate, Vec<&'a SiteModelEntry>)> {
+    let entries = source_entries(model, source_id)
+        .into_iter()
+        .filter(|entry| entry.archive_date.year() == year && entry.archive_date.month() == month)
+        .fold(
+            BTreeMap::<NaiveDate, Vec<&'a SiteModelEntry>>::new(),
+            |mut days, entry| {
+                days.entry(entry.archive_date).or_default().push(entry);
+                days
+            },
+        );
+    entries.into_iter().collect()
 }
 
 fn relative_entry_path(entry: &SiteModelEntry) -> String {

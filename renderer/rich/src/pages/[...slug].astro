@@ -1,7 +1,13 @@
 ---
 import Site from '../layouts/Site.astro';
 import model from '../data/site-model.json';
+import { monthSlug } from '../lib/archive';
 import { escapeHtml } from '../lib/html';
+import {
+  sourceArchiveMonths,
+  sourceMonthEntries,
+  sourceMonthEntryCount,
+} from '../lib/source';
 
 const sourceTitle = new Map(model.sources.map((source) => [source.id, source.title]));
 const findEntry = (reference: { source_id: string; entry_id: string }) => model.entries.find(
@@ -10,6 +16,18 @@ const findEntry = (reference: { source_id: string; entry_id: string }) => model.
 
 export function getStaticPaths() {
   return [
+    ...model.sources.flatMap((source) => [
+      {
+        params: { slug: `sources/${source.id}` },
+        props: { kind: 'source', source },
+      },
+      ...sourceArchiveMonths(model.entries, source.id).map(({ year, month }) => ({
+        params: {
+          slug: `sources/${source.id}/archive/${monthSlug(year, month)}`,
+        },
+        props: { kind: 'source-month', source, year, month },
+      })),
+    ]),
     ...model.entries.map((entry) => ({
       params: { slug: `entries/${entry.source_id}/${entry.entry_id}` },
       props: { kind: 'entry', entry },
@@ -25,11 +43,76 @@ export function getStaticPaths() {
   ];
 }
 
-const { kind, entry, day } = Astro.props;
+const { kind, entry, day, source, year, month } = Astro.props;
 let body: string;
 let title: string;
 
-if (kind === 'entry') {
+if (kind === 'source') {
+  const entries = model.entries.filter((item) => item.source_id === source.id);
+  const months = sourceArchiveMonths(model.entries, source.id);
+  title = source.title;
+  body = `
+    <div class="shell"><section class="source-page">
+      <header class="page-head">
+        <p class="meta"><a href="index.html">来源目录</a></p>
+        <h1>${escapeHtml(source.title)}</h1>
+        <p class="count">${entries.length} 篇</p>
+        <nav class="rss-links" aria-label="${escapeHtml(source.title)} 订阅">
+          <a href="../feeds/${escapeHtml(source.id)}.xml">RSS</a>
+          <a href="${escapeHtml(source.url)}" rel="noopener noreferrer">原文站点</a>
+        </nav>
+      </header>
+      ${months.length ? `
+        <nav class="source-months" aria-label="月度归档">
+          <ol>
+            ${months.map(({ year, month }) => `
+              <li><a href="${escapeHtml(source.id)}/archive/${monthSlug(year, month)}.html"><time datetime="${monthSlug(year, month)}">${year}年${month}月</time><span>${sourceMonthEntryCount(model.entries, year, month, source.id)} 篇</span></a></li>
+            `).join('')}
+          </ol>
+        </nav>
+      ` : ''}
+      ${entries.length ? `
+        <div class="card-grid">
+          ${entries.map((item) => `
+            <article class="card" data-source="${escapeHtml(item.source_id)}">
+              <p class="meta"><span>${escapeHtml(sourceTitle.get(item.source_id))}</span><time datetime="${item.archive_date}">${item.archive_date}</time></p>
+              <h2><a href="../entries/${escapeHtml(item.source_id)}/${escapeHtml(item.entry_id)}.html">${escapeHtml(item.title)}</a></h2>
+              <div class="excerpt">${item.summary_html ?? ''}</div>
+            </article>
+          `).join('')}
+        </div>
+      ` : '<p class="empty">暂无条目</p>'}
+    </section></div>
+  `;
+} else if (kind === 'source-month') {
+  const days = sourceMonthEntries(model.entries, year, month, source.id);
+  const entryCount = sourceMonthEntryCount(model.entries, year, month, source.id);
+  title = `${source.title} ${year}年${month}月归档`;
+  body = `
+    <div class="shell"><section class="source-page">
+      <header class="page-head">
+        <p class="meta"><a href="../../${escapeHtml(source.id)}.html">${escapeHtml(source.title)}</a><a href="../../index.html">来源目录</a></p>
+        <h1><time datetime="${monthSlug(year, month)}">${year}年${month}月</time></h1>
+        <p class="count">${entryCount} 篇</p>
+      </header>
+      <div class="source-days">
+        ${days.map(({ date, entries }) => `
+          <section class="source-day">
+            <h2><a href="../../../daily/${date}.html"><time datetime="${date}">${date}</time></a></h2>
+            <div class="card-grid">
+              ${entries.map((item) => `
+                <article class="card" data-source="${escapeHtml(item.source_id)}">
+                  <p class="meta"><span>${escapeHtml(sourceTitle.get(item.source_id))}</span><time datetime="${item.archive_date}">${item.archive_date}</time></p>
+                  <h3><a href="../../../entries/${escapeHtml(item.source_id)}/${escapeHtml(item.entry_id)}.html">${escapeHtml(item.title)}</a></h3>
+                </article>
+              `).join('')}
+            </div>
+          </section>
+        `).join('')}
+      </div>
+    </section></div>
+  `;
+} else if (kind === 'entry') {
   title = entry.title;
   body = `
     <div class="shell"><article class="entry">

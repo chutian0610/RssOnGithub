@@ -185,6 +185,49 @@ summary:focus-visible {
   margin-top: 0.9rem;
 }
 
+.source-months ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem 1.1rem;
+  margin: 1.4rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.source-months a {
+  display: flex;
+  align-items: baseline;
+  gap: 0.55rem;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.source-months a:hover {
+  color: var(--accent);
+}
+
+.source-months span {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.source-days {
+  display: grid;
+  gap: 2rem;
+  margin-top: 2rem;
+}
+
+.source-day h2 {
+  margin: 0;
+  font-family: var(--display-font);
+  font-size: 1.2rem;
+}
+
+.empty {
+  margin: 2rem 0 0;
+  color: var(--muted);
+}
+
 .home-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 18.5rem;

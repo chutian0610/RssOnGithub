@@ -440,6 +440,81 @@ fn renders_source_catalog_with_empty_sources_and_limits_home_entries() {
 }
 
 #[test]
+fn renders_source_reading_views_and_monthly_archives() {
+    let server = Server::start();
+    let temp = tempdir().unwrap();
+    configure_same_url_sources(temp.path(), &server);
+    add_empty_source(temp.path(), &server);
+    expect_success(&collect(temp.path()));
+    expect_success(&render(temp.path(), "plain", None));
+
+    let catalog = std::fs::read_to_string(temp.path().join("public/sources/index.html")).unwrap();
+    assert!(catalog.contains(r#"href="sample.html""#));
+    assert!(catalog.contains(r#"href="other.html""#));
+    assert!(catalog.contains(r#"href="empty.html""#));
+
+    for source_id in ["sample", "other"] {
+        let view =
+            std::fs::read_to_string(temp.path().join(format!("public/sources/{source_id}.html")))
+                .unwrap();
+        assert!(view.contains(&format!(r#"href="../feeds/{source_id}.xml""#)));
+        assert!(
+            view.contains(&format!(r#"href="{}/dated-page-one""#, server.url)),
+            "{view}"
+        );
+        assert!(view.contains(r#"href="index.html""#));
+        assert!(
+            view.contains(&format!(r#"href="{source_id}/archive/2025-04.html""#)),
+            "{view}"
+        );
+        assert!(view.contains("Newest"));
+        assert!(view.contains("Older"));
+        assert!(view.contains("2 篇"));
+        assert!(view.contains("Brief description"));
+        let newest_position = view.find("Newest").unwrap();
+        let older_position = view.find("Older").unwrap();
+        assert!(newest_position < older_position);
+        assert_eq!(view.matches(&format!("entries/{source_id}/")).count(), 2);
+        let other_source = if source_id == "sample" {
+            "other"
+        } else {
+            "sample"
+        };
+        assert_eq!(view.matches(&format!("entries/{other_source}/")).count(), 0);
+
+        let archive_path = temp
+            .path()
+            .join(format!("public/sources/{source_id}/archive/2025-04.html"));
+        let month_view = std::fs::read_to_string(archive_path).unwrap();
+        assert!(month_view.contains(&format!(r#"href="../../{source_id}.html""#)));
+        assert!(month_view.contains(r#"href="../../index.html""#));
+        assert!(month_view.contains(r#"href="../../../daily/2025-04-03.html""#));
+        assert!(month_view.contains(r#"href="../../../daily/2025-04-02.html""#));
+        assert!(month_view.contains("Newest"));
+        assert!(month_view.contains("Older"));
+        assert!(!month_view.contains("Brief description"));
+        assert!(!month_view.contains(r#"class="excerpt""#));
+        assert_eq!(
+            month_view.matches(&format!("entries/{source_id}/")).count(),
+            2
+        );
+        assert_eq!(
+            month_view
+                .matches(&format!("entries/{other_source}/"))
+                .count(),
+            0
+        );
+    }
+
+    let empty = std::fs::read_to_string(temp.path().join("public/sources/empty.html")).unwrap();
+    assert!(empty.contains("0 篇"));
+    assert!(empty.contains("暂无条目"));
+    assert!(empty.contains(r#"href="../feeds/empty.xml""#));
+    assert!(!empty.contains("entries/"));
+    assert!(!empty.contains("archive/"));
+}
+
+#[test]
 fn renders_yearly_and_monthly_archives_with_limited_home_summary() {
     let server = Server::start();
     let temp = tempdir().unwrap();
@@ -855,6 +930,80 @@ fn renders_rich_yearly_and_monthly_archives_with_limited_home_summary() {
 }
 
 #[test]
+#[ignore = "requires npm"]
+fn renders_rich_source_reading_views_and_monthly_archives() {
+    let server = Server::start();
+    let temp = tempdir().unwrap();
+    configure_same_url_sources(temp.path(), &server);
+    add_empty_source(temp.path(), &server);
+    expect_success(&collect(temp.path()));
+    let renderer_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("renderer/rich");
+    expect_success(&render(temp.path(), "rich", Some(&renderer_root)));
+
+    let catalog = std::fs::read_to_string(temp.path().join("public/sources/index.html")).unwrap();
+    assert!(catalog.contains(r#"href="sample.html""#));
+    assert!(catalog.contains(r#"href="other.html""#));
+    assert!(catalog.contains(r#"href="empty.html""#));
+
+    for source_id in ["sample", "other"] {
+        let view =
+            std::fs::read_to_string(temp.path().join(format!("public/sources/{source_id}.html")))
+                .unwrap();
+        assert!(view.contains(&format!(r#"href="../feeds/{source_id}.xml""#)));
+        assert!(view.contains(&format!(r#"href="{}/dated-page-one""#, server.url)));
+        assert!(view.contains(r#"href="index.html""#));
+        assert!(
+            view.contains(&format!(r#"href="{source_id}/archive/2025-04.html""#)),
+            "{view}"
+        );
+        assert!(view.contains("Newest"));
+        assert!(view.contains("Older"));
+        assert!(view.contains("2 篇"));
+        assert!(view.contains("Brief description"));
+        assert_eq!(view.matches(&format!("entries/{source_id}/")).count(), 2);
+        let other_source = if source_id == "sample" {
+            "other"
+        } else {
+            "sample"
+        };
+        assert_eq!(view.matches(&format!("entries/{other_source}/")).count(), 0);
+        let newest_position = view.find("Newest").unwrap();
+        let older_position = view.find("Older").unwrap();
+        assert!(newest_position < older_position);
+
+        let archive_path = temp
+            .path()
+            .join(format!("public/sources/{source_id}/archive/2025-04.html"));
+        let month_view = std::fs::read_to_string(archive_path).unwrap();
+        assert!(month_view.contains(&format!(r#"href="../../{source_id}.html""#)));
+        assert!(month_view.contains(r#"href="../../index.html""#));
+        assert!(month_view.contains(r#"href="../../../daily/2025-04-03.html""#));
+        assert!(month_view.contains(r#"href="../../../daily/2025-04-02.html""#));
+        assert!(month_view.contains("Newest"));
+        assert!(month_view.contains("Older"));
+        assert!(!month_view.contains("Brief description"));
+        assert!(!month_view.contains(r#"class="excerpt""#));
+        assert_eq!(
+            month_view.matches(&format!("entries/{source_id}/")).count(),
+            2
+        );
+        assert_eq!(
+            month_view
+                .matches(&format!("entries/{other_source}/"))
+                .count(),
+            0
+        );
+    }
+
+    let empty = std::fs::read_to_string(temp.path().join("public/sources/empty.html")).unwrap();
+    assert!(empty.contains("0 篇"));
+    assert!(empty.contains("暂无条目"));
+    assert!(empty.contains(r#"href="../feeds/empty.xml""#));
+    assert!(!empty.contains("entries/"));
+    assert!(!empty.contains("archive/"));
+}
+
+#[test]
 #[ignore = "requires Chrome or Chromium"]
 fn navigates_rendered_pages_and_fetches_javascript_article_content() {
     let server = Server::start();
@@ -928,6 +1077,38 @@ fn configure_pagination(path: &Path, server: &Server, extra: &str) {
       summary: p
 "#,
             server.url
+        ),
+    )
+    .unwrap();
+}
+
+fn configure_same_url_sources(path: &Path, server: &Server) {
+    let selectors = r#"    selectors:
+      item: article
+      title: a
+      link: a
+      date: time
+      date_pattern: '(\d{4}-\d{2}-\d{2})$'
+      summary: p
+"#;
+    std::fs::write(
+        path.join("sources.yml"),
+        format!(
+            r#"sources:
+  - id: sample
+    title: Sample
+    url: {base}/dated-page-one
+    pagination:
+      next: 'a[rel="next"]'
+      max_pages: 2
+{selectors}  - id: other
+    title: Other
+    url: {base}/dated-page-one
+    pagination:
+      next: 'a[rel="next"]'
+      max_pages: 2
+{selectors}"#,
+            base = server.url,
         ),
     )
     .unwrap();
