@@ -51,7 +51,7 @@ cargo build --locked --release
 
 ## 渲染器
 
-`--renderer plain` 是默认值，生成不依赖 JavaScript 的 HTML。`--renderer rich` 使用 Astro 预渲染同一公开路径，再用 JavaScript 渐进增强阅读体验；它需要 Node.js 和 npm，默认从 `renderer/rich` 读取实现。首次验收前，rich 只应通过手动渲染显式发布。
+`--renderer plain` 是 CLI 默认值，生成不依赖 JavaScript 的 HTML。`--renderer rich` 使用 Astro 预渲染同一公开路径，再用 JavaScript 渐进增强阅读体验；它需要 Node.js 和 npm，默认从 `renderer/rich` 读取实现。站点发布 workflow 默认选择 `rich`，仍可显式选择 `plain` 用于诊断或回退。
 
 ```sh
 cd renderer/rich
@@ -67,7 +67,7 @@ RSS 始终由 `render` 从渲染契约统一生成一次，两个网页渲染器
 
 `Collect articles` 每天北京时间 11:17 运行，也可以手动触发。它从同一分支最新的有效 artifact 恢复状态，上传覆盖式的 `rssongithub-state` 和本次独立的 `rssongithub-site-model-<run-id>`，但不会直接部署。
 
-`Render site` 在采集成功后自动运行，下载触发采集 run 的渲染契约并发布默认 `plain`。也可以手动运行：`collection_run_id` 为空时选择 main 最新成功采集；`renderer` 可显式选择 `plain` 或 `rich`；`publish` 控制手动链路是否发布。渲染失败时不会发布，旧站点保持不变。
+`Render site` 在采集成功后自动运行，下载触发采集 run 的渲染契约并发布默认 `rich`。也可以手动运行：`collection_run_id` 为空时选择 main 最新成功采集；`renderer` 可显式选择 `plain` 或 `rich`；`publish` 控制手动链路是否发布。渲染失败时不会发布，旧站点保持不变。
 
 `Check` 在 push 和 PR 上运行格式化、测试、Clippy、workflow 和 shell 脚本检查，以及 rich 渲染器构建。渲染 job 会先确认 GitHub runner 可用的 Chrome 路径。发布 job 使用可测试的 `scripts/publish-gh-pages.sh`，force push 后校验 Pages source 仍然是 `gh-pages` 分支的 legacy 部署。
 

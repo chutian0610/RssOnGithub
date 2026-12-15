@@ -18,7 +18,7 @@ on:
         description: Web renderer
         required: true
         type: choice
-        default: plain
+        default: rich
         options:
           - plain
           - rich
@@ -110,7 +110,7 @@ jobs:
 
       - name: Render site
         env:
-          RENDERER: ${{ inputs.renderer || 'plain' }}
+          RENDERER: ${{ inputs.renderer || 'rich' }}
         run: |
           ./target/release/rssongithub render \
             --site-model site-model.json \
