@@ -1,10 +1,11 @@
 use std::fmt::Write as _;
+use std::fs;
 use std::path::Path;
 
-use anyhow::Result;
+use anyhow::{Context, Result, ensure};
 use chrono::{Datelike, NaiveDate, Utc};
 use html_escape::{encode_double_quoted_attribute, encode_text};
-use rss::{ChannelBuilder, Guid, ItemBuilder};
+use rss::{Channel, ChannelBuilder, Guid, ItemBuilder};
 
 use crate::{
     config::Config,
@@ -41,6 +42,7 @@ pub fn render_plain(model: &SiteModel, out: &Path) -> Result<RenderedSite> {
     let date_indexes = render_date_indexes(model, out)?;
     render_home(model, out)?;
     write_file(&out.join("site.css"), include_bytes!("site.css"), 0o644)?;
+    validate_feeds(out, feeds)?;
 
     Ok(RenderedSite {
         feeds,
@@ -52,6 +54,7 @@ pub fn render_plain(model: &SiteModel, out: &Path) -> Result<RenderedSite> {
 pub fn render_rich(model: &SiteModel, out: &Path, renderer_root: &Path) -> Result<RenderedSite> {
     let feeds = render_feeds(model, out)?;
     rich::render(model, out, renderer_root)?;
+    validate_feeds(out, feeds)?;
     let entry_pages = model.entries.len();
     let date_indexes = model
         .archive
@@ -190,6 +193,33 @@ fn render_feeds(model: &SiteModel, out: &Path) -> Result<usize> {
         feeds += 1;
     }
     Ok(feeds)
+}
+
+fn validate_feeds(out: &Path, expected: usize) -> Result<()> {
+    let feeds_directory = out.join("feeds");
+    let mut feeds = Vec::new();
+    for entry in fs::read_dir(&feeds_directory)
+        .with_context(|| format!("read RSS output {}", feeds_directory.display()))?
+    {
+        let path = entry?.path();
+        if path.extension().and_then(|extension| extension.to_str()) == Some("xml") {
+            feeds.push(path);
+        }
+    }
+    feeds.sort();
+
+    ensure!(
+        feeds.len() == expected,
+        "expected {} RSS feeds, found {}",
+        expected,
+        feeds.len()
+    );
+    for feed in feeds {
+        let data = fs::read(&feed).with_context(|| format!("read RSS feed {}", feed.display()))?;
+        Channel::read_from(&data[..])
+            .with_context(|| format!("validate RSS feed {}", feed.display()))?;
+    }
+    Ok(())
 }
 
 fn render_entries(model: &SiteModel, out: &Path) -> Result<usize> {

@@ -118,17 +118,6 @@ jobs:
             --renderer "$RENDERER" \
             --report render.json
           test -s public/index.html
-          python3 - <<'PY'
-          from pathlib import Path
-          from xml.etree import ElementTree
-
-          feeds = sorted(Path("public/feeds").glob("*.xml"))
-          if not feeds:
-              raise SystemExit("no RSS feeds were generated")
-          for feed in feeds:
-              ElementTree.parse(feed)
-          print(f"Validated {len(feeds)} RSS feeds")
-          PY
 
       - name: Save rendered site
         uses: actions/upload-artifact@v7
