@@ -49,6 +49,7 @@ setTimeout(() => {
 </script>"#;
 
 static RICH_RENDERER_LOCK: Mutex<()> = Mutex::new(());
+static BROWSER_LOCK: Mutex<()> = Mutex::new(());
 
 #[test]
 fn follows_next_page_and_keeps_entries_with_invalid_dates() {
@@ -953,6 +954,7 @@ fn exercises_rich_source_selector_filtering_and_keyboard_navigation() {
 
     let chrome = std::env::var_os("RSSONGITHUB_CHROME_PATH").expect("Chrome or Chromium path");
     let index_url = Url::from_file_path(temp.path().join("public/index.html")).unwrap();
+    let _browser_guard = BROWSER_LOCK.lock().unwrap();
     tokio::runtime::Runtime::new()
         .unwrap()
         .block_on(async {
@@ -1203,6 +1205,7 @@ fn navigates_rendered_pages_and_fetches_javascript_article_content() {
     );
     std::fs::write(config, content).unwrap();
     let chrome = std::env::var_os("RSSONGITHUB_CHROME_PATH");
+    let _browser_guard = BROWSER_LOCK.lock().unwrap();
     let output = run(temp.path(), chrome.as_deref().map(Path::new));
     expect_success(&output);
     let feed = read_feed(temp.path());
