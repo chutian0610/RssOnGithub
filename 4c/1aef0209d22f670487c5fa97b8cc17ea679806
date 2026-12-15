@@ -1,0 +1,30 @@
+.github/workflows/render.yml
+  s_d9d8e12c7ad680::t_323dcee6ec0328 21,113
+docs/adr/0006-provide-plain-and-rich-web-renderers.md
+  s_d9d8e12c7ad680::t_d6705fafa38fa4 2
+docs/adr/0010-publish-rich-renderer-by-default.md
+  s_d9d8e12c7ad680::t_d6705fafa38fa4 1-7
+README.md
+  s_d9d8e12c7ad680::t_c09a1fa84e3903 54,70
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "4c1aef0209d22f670487c5fa97b8cc17ea679806",
+  "prompts": {},
+  "sessions": {
+    "s_d9d8e12c7ad680": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26411-cf16-7de3-b8e0-7cd06208ad7f",
+        "model": "zcode/GLM-5.3-Flash"
+      },
+      "human_author": "victorchu <victorchu0610@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_323dcee6ec0328": 117,
+    "t_c09a1fa84e3903": 117,
+    "t_d6705fafa38fa4": 117
+  }
+}
