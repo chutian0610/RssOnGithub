@@ -65,7 +65,7 @@ RSS 始终由 `render` 从渲染契约统一生成一次，两个网页渲染器
 
 ## GitHub Actions
 
-`Collect articles` 每天北京时间 08:30 运行，也可以手动触发。它从同一分支最新的有效 artifact 恢复状态，上传覆盖式的 `rssongithub-state` 和本次独立的 `rssongithub-site-model-<run-id>`，但不会直接部署。
+`Collect articles` 每天北京时间 11:17 运行，也可以手动触发。它从同一分支最新的有效 artifact 恢复状态，上传覆盖式的 `rssongithub-state` 和本次独立的 `rssongithub-site-model-<run-id>`，但不会直接部署。
 
 `Render site` 在采集成功后自动运行，下载触发采集 run 的渲染契约并发布默认 `plain`。也可以手动运行：`collection_run_id` 为空时选择 main 最新成功采集；`renderer` 可显式选择 `plain` 或 `rich`；`publish` 控制手动链路是否部署。渲染失败时不会部署，旧站点保持不变。
 

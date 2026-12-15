@@ -2,7 +2,8 @@ name: Collect articles
 
 on:
   schedule:
-    - cron: '30 0 * * *'
+    # 每天 03:17 UTC 跑一次（避开整点高峰）
+    - cron: '17 3 * * *'
   workflow_dispatch: {}
 
 permissions: {}
