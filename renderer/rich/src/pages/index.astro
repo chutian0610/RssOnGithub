@@ -2,6 +2,7 @@
 import Site from '../layouts/Site.astro';
 import model from '../data/site-model.json';
 import { entryCount, monthSlug } from '../lib/archive';
+import { sourceEntries } from '../lib/source';
 import { escapeHtml } from '../lib/html';
 
 const sourceTitle = new Map(model.sources.map((source) => [source.id, source.title]));
@@ -20,6 +21,27 @@ const body = `
         </nav>
       </div>
     </header>
+    <details class="source-selector" data-source-selector>
+      <summary id="source-selector-summary"><span>选择来源</span><span>${model.sources.length} 个来源</span></summary>
+      <div class="source-selector-panel">
+        <label class="visually-hidden" for="source-search">查找来源</label>
+        <input id="source-search" class="source-search" type="search" autocomplete="off" aria-controls="source-options" aria-describedby="source-selector-count" placeholder="查找来源">
+        <p id="source-selector-count" class="source-selector-count" aria-live="polite" aria-atomic="true">${model.sources.length} 个来源</p>
+        <ul id="source-options" class="source-options">
+          ${model.sources.map((source) => {
+            const count = sourceEntries(model.entries, source.id).length;
+            return `
+              <li class="source-option" data-search="${escapeHtml(source.id)} ${escapeHtml(source.title)}">
+                <a href="sources/${escapeHtml(source.id)}.html">
+                  <span>${escapeHtml(source.title)}</span>
+                  <span>${count} 篇</span>
+                </a>
+              </li>
+            `;
+          }).join('')}
+        </ul>
+      </div>
+    </details>
     <div class="card-grid">
       ${latest.map((entry) => `
         <article class="card" data-source="${entry.source_id}">

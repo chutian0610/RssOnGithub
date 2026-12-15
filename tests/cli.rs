@@ -3,14 +3,18 @@ use std::{
     net::{TcpListener, TcpStream},
     path::Path,
     process::{Command, Output},
+    sync::Mutex,
     sync::mpsc::{self, Sender},
     thread::{self, JoinHandle},
     time::Duration,
 };
 
+use chromiumoxide::{Browser, BrowserConfig};
 use chrono::{DateTime, FixedOffset};
+use futures_util::StreamExt;
 use rss::Channel;
 use tempfile::tempdir;
+use url::Url;
 
 const ARTICLE: &str = r#"<article><a href="/story#section">Rust &amp; RSS</a><time datetime="2025-02-03T01:00:00+08:00"></time></article>"#;
 const FUTURE_ARTICLE: &str = r#"<article><a href="/about">About</a><time datetime="2117-06-07T01:00:00+08:00"></time></article>"#;
@@ -43,6 +47,8 @@ setTimeout(() => {
   document.querySelector('main').innerHTML = '<pre><code>Browser detail</code></pre>';
 }, 350);
 </script>"#;
+
+static RICH_RENDERER_LOCK: Mutex<()> = Mutex::new(());
 
 #[test]
 fn follows_next_page_and_keeps_entries_with_invalid_dates() {
@@ -786,7 +792,7 @@ fn renders_repository_link_and_updates_rich_rss_build_time() {
     set_site_model_generated_at(temp.path(), "1970-01-01T00:00:00Z");
     let renderer_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("renderer/rich");
 
-    expect_success(&render(temp.path(), "rich", Some(&renderer_root)));
+    expect_success(&render_rich(temp.path(), &renderer_root));
     let index = std::fs::read_to_string(temp.path().join("public/index.html")).unwrap();
     assert!(index.contains(r#"href="https://github.com/chutian0610/RssOnGithub""#));
     assert!(index.contains(">GitHub 仓库</a>"));
@@ -811,7 +817,7 @@ fn renders_repository_link_and_updates_rich_rss_build_time() {
     assert_eq!(first_feed_times[0], first_feed_times[1]);
 
     std::thread::sleep(Duration::from_millis(1100));
-    expect_success(&render(temp.path(), "rich", Some(&renderer_root)));
+    expect_success(&render_rich(temp.path(), &renderer_root));
     let index = std::fs::read_to_string(temp.path().join("public/index.html")).unwrap();
     assert_ne!(build_time(&index), first_page_time);
     let second_feed_times = feed_build_times(temp.path());
@@ -830,7 +836,7 @@ fn renders_rich_source_catalog_with_empty_sources_and_limits_home_entries() {
     add_empty_source(temp.path(), &server);
     expect_success(&collect(temp.path()));
     let renderer_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("renderer/rich");
-    expect_success(&render(temp.path(), "rich", Some(&renderer_root)));
+    expect_success(&render_rich(temp.path(), &renderer_root));
 
     let catalog = std::fs::read_to_string(temp.path().join("public/sources/index.html")).unwrap();
     let sample_position = catalog.find("<h2>Sample</h2>").unwrap();
@@ -872,6 +878,183 @@ fn renders_rich_source_catalog_with_empty_sources_and_limits_home_entries() {
 
 #[test]
 #[ignore = "requires npm"]
+fn renders_rich_collapsible_searchable_source_selector() {
+    let server = Server::start();
+    let temp = tempdir().unwrap();
+    configure_many_sources(temp.path(), &server, 12);
+    add_empty_source(temp.path(), &server);
+    expect_success(&collect(temp.path()));
+    let renderer_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("renderer/rich");
+    expect_success(&render_rich(temp.path(), &renderer_root));
+
+    let index = std::fs::read_to_string(temp.path().join("public/index.html")).unwrap();
+    assert!(index.contains(r#"<details class="source-selector" data-source-selector>"#));
+    assert!(!index.contains(r#"<details class="source-selector" data-source-selector open>"#));
+    assert_eq!(
+        index.matches(r#"<details class="source-selector""#).count(),
+        1
+    );
+    assert!(index.contains(r#"<summary id="source-selector-summary">"#));
+    assert!(
+        index.contains(r#"<label class="visually-hidden" for="source-search">查找来源</label>"#)
+    );
+    assert!(index.contains(
+        r#"<input id="source-search" class="source-search" type="search" autocomplete="off" aria-controls="source-options" aria-describedby="source-selector-count" placeholder="查找来源">"#
+    ));
+    assert!(index.contains(
+        r#"<p id="source-selector-count" class="source-selector-count" aria-live="polite" aria-atomic="true">"#
+    ));
+    assert!(index.contains(r#"<ul id="source-options" class="source-options">"#));
+    assert!(index.contains(r#"id="source-selector-count""#));
+    assert!(index.contains("13 个来源"));
+    assert_eq!(index.matches(r#"class="source-option""#).count(), 13);
+    for number in 1..=12 {
+        let id = format!("source-{number:02}");
+        assert!(index.contains(&format!(r#"href="sources/{id}.html""#)));
+        assert!(index.contains(&format!(r#"data-search="{id} Source {number:02}""#)));
+    }
+    assert!(index.contains(r#"href="sources/empty.html""#));
+    assert!(index.contains(r#"data-search="empty Empty""#));
+    assert!(temp.path().join("public/sources/source-01.html").is_file());
+    assert!(temp.path().join("public/sources/index.html").is_file());
+
+    let catalog = std::fs::read_to_string(temp.path().join("public/sources/index.html")).unwrap();
+    for number in 1..=12 {
+        let id = format!("source-{number:02}");
+        assert!(catalog.contains(&format!(r#"href="../feeds/{id}.xml""#)));
+    }
+    let entry_path = entry_path_in(&index, "source-01").expect("latest source entry");
+    let entry = std::fs::read_to_string(temp.path().join("public").join(&entry_path)).unwrap();
+    let source_view =
+        std::fs::read_to_string(temp.path().join("public/sources/source-01.html")).unwrap();
+    assert!(source_view.contains(r#"href="../feeds/source-01.xml""#));
+    assert!(entry.contains("<h1>"));
+
+    assert!(index.contains("source-option"));
+    assert!(index.contains("ArrowDown"));
+    assert!(index.contains("ArrowUp"));
+    assert!(index.contains("Escape"));
+
+    assert!(index.contains("entries/source-01/"));
+    assert!(index.contains(r#"href="archive/""#));
+    assert!(temp.path().join("public/daily/2025-02-03.html").is_file());
+}
+
+#[test]
+#[ignore = "requires Chrome or Chromium"]
+fn exercises_rich_source_selector_filtering_and_keyboard_navigation() {
+    let server = Server::start();
+    let temp = tempdir().unwrap();
+    configure_many_sources(temp.path(), &server, 12);
+    add_empty_source(temp.path(), &server);
+    expect_success(&collect(temp.path()));
+    let renderer_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("renderer/rich");
+    expect_success(&render_rich(temp.path(), &renderer_root));
+
+    let chrome = std::env::var_os("RSSONGITHUB_CHROME_PATH").expect("Chrome or Chromium path");
+    let index_url = Url::from_file_path(temp.path().join("public/index.html")).unwrap();
+    tokio::runtime::Runtime::new()
+        .unwrap()
+        .block_on(async {
+            let config = BrowserConfig::builder()
+                .chrome_executable(chrome)
+                .build()
+                .map_err(anyhow::Error::msg)
+                .unwrap();
+            let (browser, mut handler) = Browser::launch(config).await.unwrap();
+            tokio::spawn(async move {
+                while handler.next().await.is_some_and(|event| event.is_ok()) {}
+            });
+            let page = browser.new_page(index_url.as_str()).await.unwrap();
+
+            let open = page
+                .evaluate_expression("document.querySelector('[data-source-selector]').open")
+                .await
+                .unwrap()
+                .into_value::<bool>()
+                .unwrap();
+            assert!(!open);
+
+            let summary = page.find_element("#source-selector-summary").await.unwrap();
+            summary.click().await.unwrap();
+            let open = page
+                .evaluate_expression("document.querySelector('[data-source-selector]').open")
+                .await
+                .unwrap()
+                .into_value::<bool>()
+                .unwrap();
+            assert!(open);
+
+            let input = page.find_element("#source-search").await.unwrap();
+            input
+                .click()
+                .await
+                .unwrap()
+                .type_str("Source 0")
+                .await
+                .unwrap();
+            let result = page
+                .evaluate_expression(
+                    "JSON.stringify({
+                      visible: Array.from(document.querySelectorAll('.source-option')).filter((option) => !option.hidden).length,
+                      count: document.querySelector('#source-selector-count').textContent,
+                    })",
+                )
+                .await
+                .unwrap()
+                .into_value::<String>()
+                .unwrap();
+            let value: serde_json::Value = serde_json::from_str(&result).unwrap();
+            assert_eq!(value["visible"], 9);
+            assert_eq!(value["count"], "9 / 13 个来源");
+
+            input.press_key("ArrowDown").await.unwrap();
+            let focused = page
+                .evaluate_expression("document.activeElement?.textContent?.trim() ?? ''")
+                .await
+                .unwrap()
+                .into_value::<String>()
+                .unwrap();
+            assert!(focused.contains("Source 01"));
+
+            input.press_key("ArrowDown").await.unwrap();
+            let focused = page
+                .evaluate_expression("document.activeElement?.textContent?.trim() ?? ''")
+                .await
+                .unwrap()
+                .into_value::<String>()
+                .unwrap();
+            assert!(focused.contains("Source 02"));
+
+            input.press_key("ArrowUp").await.unwrap();
+            let focused = page
+                .evaluate_expression("document.activeElement?.textContent?.trim() ?? ''")
+                .await
+                .unwrap()
+                .into_value::<String>()
+                .unwrap();
+            assert!(focused.contains("Source 01"));
+
+            input.press_key("Escape").await.unwrap();
+            let state = page
+                .evaluate_expression(
+                    "JSON.stringify({
+                      open: document.querySelector('[data-source-selector]').open,
+                      focused: document.activeElement?.id ?? '',
+                    })",
+                )
+                .await
+                .unwrap()
+                .into_value::<String>()
+                .unwrap();
+            let value: serde_json::Value = serde_json::from_str(&state).unwrap();
+            assert_eq!(value["open"], false);
+            assert_eq!(value["focused"], "source-selector-summary");
+        });
+}
+
+#[test]
+#[ignore = "requires npm"]
 fn renders_rich_yearly_and_monthly_archives_with_limited_home_summary() {
     let server = Server::start();
     let temp = tempdir().unwrap();
@@ -898,7 +1081,7 @@ fn renders_rich_yearly_and_monthly_archives_with_limited_home_summary() {
     )
     .unwrap();
     let renderer_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("renderer/rich");
-    expect_success(&render(temp.path(), "rich", Some(&renderer_root)));
+    expect_success(&render_rich(temp.path(), &renderer_root));
 
     let archive_index =
         std::fs::read_to_string(temp.path().join("public/archive/index.html")).unwrap();
@@ -938,7 +1121,7 @@ fn renders_rich_source_reading_views_and_monthly_archives() {
     add_empty_source(temp.path(), &server);
     expect_success(&collect(temp.path()));
     let renderer_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("renderer/rich");
-    expect_success(&render(temp.path(), "rich", Some(&renderer_root)));
+    expect_success(&render_rich(temp.path(), &renderer_root));
 
     let catalog = std::fs::read_to_string(temp.path().join("public/sources/index.html")).unwrap();
     assert!(catalog.contains(r#"href="sample.html""#));
@@ -1126,6 +1309,26 @@ fn add_other_source(path: &Path, server: &Server) {
     .unwrap();
 }
 
+fn configure_many_sources(path: &Path, server: &Server, count: usize) {
+    let sources = (1..=count)
+        .map(|number| {
+            format!(
+                r#"  - id: source-{number:02}
+    title: Source {number:02}
+    url: {base}/articles
+    selectors:
+      item: article
+      title: a
+      link: a
+      date: time
+"#,
+                base = server.url
+            )
+        })
+        .collect::<String>();
+    std::fs::write(path.join("sources.yml"), format!("sources:\n{sources}")).unwrap();
+}
+
 fn add_empty_source(path: &Path, server: &Server) {
     let config = std::fs::read_to_string(path.join("sources.yml")).unwrap();
     std::fs::write(
@@ -1172,6 +1375,11 @@ fn render(path: &Path, renderer: &str, rich_renderer_root: Option<&Path>) -> Out
         command.arg("--rich-renderer-root").arg(renderer_root);
     }
     command.output().unwrap()
+}
+
+fn render_rich(path: &Path, renderer_root: &Path) -> Output {
+    let _renderer_guard = RICH_RENDERER_LOCK.lock().unwrap();
+    render(path, "rich", Some(renderer_root))
 }
 
 fn set_site_model_generated_at(path: &Path, generated_at: &str) {

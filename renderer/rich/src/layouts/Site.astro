@@ -38,6 +38,8 @@ const { title, base, body } = Astro.props;
     </main>
     <button class="to-top" type="button">回顶部</button>
     <script>
+      import '../scripts/source-selector';
+
       const root = document.documentElement;
       const storedTheme = localStorage.getItem('rssongithub-theme');
       if (storedTheme === 'dark' || storedTheme === 'light') {
