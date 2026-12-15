@@ -1,0 +1,24 @@
+renderer/rich/astro.config.mjs
+  s_d9d8e12c7ad680::t_62ea1f39115012 5
+tests/cli.rs
+  s_d9d8e12c7ad680::t_62ea1f39115012 938
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "04158c4197d17d36aacd90d51433538b89c2a462",
+  "prompts": {},
+  "sessions": {
+    "s_d9d8e12c7ad680": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26411-cf16-7de3-b8e0-7cd06208ad7f",
+        "model": "zcode/GLM-5.3-Flash"
+      },
+      "human_author": "victorchu <victorchu0610@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_62ea1f39115012": 118
+  }
+}
