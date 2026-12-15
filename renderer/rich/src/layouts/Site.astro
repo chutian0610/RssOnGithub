@@ -1,5 +1,6 @@
 ---
 import { ClientRouter } from 'astro:transitions';
+import render from '../data/render.json';
 import '../styles/global.css';
 
 interface Props {
@@ -22,6 +23,17 @@ const { title, base, body } = Astro.props;
   <body>
     <div class="progress" aria-hidden="true"></div>
     <main>
+      <header class="site-header">
+        <nav class="site-links" aria-label="站点链接">
+          <time class="build-time" datetime={render.rendered_at}>
+            RSS 生成于 {render.rendered_at_display} Asia/Shanghai
+          </time>
+          <a
+            class="repo-link"
+            href={render.repository_url}
+            rel="noopener noreferrer">GitHub 仓库</a>
+        </nav>
+      </header>
       <Fragment set:html={body} />
     </main>
     <button class="to-top" type="button">回顶部</button>

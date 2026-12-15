@@ -33,6 +33,12 @@ jobs:
       - name: Check Chromium integration prerequisite
         run: test -x "$RSSONGITHUB_CHROME_PATH"
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: renderer/rich/package-lock.json
+
       - name: Install Rust toolchain
         run: |
           rustup toolchain install stable --profile minimal

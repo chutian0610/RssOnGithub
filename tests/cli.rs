@@ -8,6 +8,7 @@ use std::{
     time::Duration,
 };
 
+use chrono::{DateTime, FixedOffset};
 use rss::Channel;
 use tempfile::tempdir;
 
@@ -313,6 +314,47 @@ fn keeps_previous_entries_when_one_source_fails() {
 }
 
 #[test]
+fn renders_repository_link_and_updates_plain_rss_build_time() {
+    let server = Server::start();
+    let temp = tempdir().unwrap();
+    configure_pagination(temp.path(), &server, "");
+    add_other_source(temp.path(), &server);
+    expect_success(&collect(temp.path()));
+    set_site_model_generated_at(temp.path(), "1970-01-01T00:00:00Z");
+
+    expect_success(&render(temp.path(), "plain", None));
+    let index = std::fs::read_to_string(temp.path().join("public/index.html")).unwrap();
+    let entry = read_entry_with_title(temp.path(), "sample", "Newest");
+    let day = std::fs::read_to_string(temp.path().join("public/daily/2025-04-03.html")).unwrap();
+    for page in [&index, &entry, &day] {
+        assert!(page.contains(r#"href="https://github.com/chutian0610/RssOnGithub""#));
+        assert!(page.contains(">GitHub 仓库</a>"));
+        assert!(page.contains(r#"<time class="build-time" datetime=""#));
+        assert!(page.contains("RSS 生成于"));
+    }
+
+    let first_page_time = build_time(&index);
+    let first_feed_times = feed_build_times(temp.path());
+    assert!(first_feed_times.contains(&first_page_time));
+    assert_eq!(first_feed_times.len(), 2);
+    assert_ne!(
+        first_page_time.to_rfc3339(),
+        "1970-01-01T00:00:00+00:00",
+        "build time must come from rendering, not the collection contract"
+    );
+    assert!(index.contains("Asia/Shanghai"));
+
+    std::thread::sleep(Duration::from_millis(1100));
+    expect_success(&render(temp.path(), "plain", None));
+    let index = std::fs::read_to_string(temp.path().join("public/index.html")).unwrap();
+    assert_ne!(build_time(&index), first_page_time);
+    let second_feed_times = feed_build_times(temp.path());
+    assert_ne!(second_feed_times[0], first_feed_times[0]);
+    assert_eq!(build_time(&index), second_feed_times[0]);
+    assert_eq!(second_feed_times[0], second_feed_times[1]);
+}
+
+#[test]
 fn reports_all_sources_failed_without_overwriting_history() {
     let server = Server::start();
     let temp = tempdir().unwrap();
@@ -358,6 +400,46 @@ fn reports_generation_failure_after_successful_fetches() {
     );
     assert!(report["output"].is_null());
     assert!(!temp.path().join("state.json").exists());
+}
+
+#[test]
+#[ignore = "requires npm"]
+fn renders_repository_link_and_updates_rich_rss_build_time() {
+    let server = Server::start();
+    let temp = tempdir().unwrap();
+    configure_pagination(temp.path(), &server, "");
+    add_other_source(temp.path(), &server);
+    expect_success(&collect(temp.path()));
+    set_site_model_generated_at(temp.path(), "1970-01-01T00:00:00Z");
+    let renderer_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("renderer/rich");
+
+    expect_success(&render(temp.path(), "rich", Some(&renderer_root)));
+    let index = std::fs::read_to_string(temp.path().join("public/index.html")).unwrap();
+    assert!(index.contains(r#"href="https://github.com/chutian0610/RssOnGithub""#));
+    assert!(index.contains(">GitHub 仓库</a>"));
+    assert!(index.contains(r#"<time class="build-time" datetime=""#));
+    assert!(index.contains("Asia/Shanghai"));
+    let first_page_time = build_time(&index);
+    let first_feed_times = feed_build_times(temp.path());
+    assert!(first_feed_times.contains(&first_page_time));
+    assert_eq!(first_feed_times.len(), 2);
+    assert!(index.contains("entries/sample/"));
+    assert!(index.contains("daily/"));
+    assert_ne!(
+        first_page_time.to_rfc3339(),
+        "1970-01-01T00:00:00+00:00",
+        "build time must come from rendering, not the collection contract"
+    );
+    assert_eq!(first_feed_times[0], first_feed_times[1]);
+
+    std::thread::sleep(Duration::from_millis(1100));
+    expect_success(&render(temp.path(), "rich", Some(&renderer_root)));
+    let index = std::fs::read_to_string(temp.path().join("public/index.html")).unwrap();
+    assert_ne!(build_time(&index), first_page_time);
+    let second_feed_times = feed_build_times(temp.path());
+    assert_ne!(second_feed_times[0], first_feed_times[0]);
+    assert_eq!(build_time(&index), second_feed_times[0]);
+    assert_eq!(second_feed_times[0], second_feed_times[1]);
 }
 
 #[test]
@@ -435,6 +517,18 @@ fn configure_pagination(path: &Path, server: &Server, extra: &str) {
     .unwrap();
 }
 
+fn add_other_source(path: &Path, server: &Server) {
+    let config = std::fs::read_to_string(path.join("sources.yml")).unwrap();
+    std::fs::write(
+        path.join("sources.yml"),
+        format!(
+            "{config}  - id: other\n    title: Other\n    url: {base}/articles\n    selectors:\n      item: article\n      title: a\n      link: a\n      date: time\n",
+            base = server.url
+        ),
+    )
+    .unwrap();
+}
+
 fn run(path: &Path, chrome: Option<&Path>) -> Output {
     let mut command = Command::new(env!("CARGO_BIN_EXE_rssongithub"));
     command.current_dir(path).arg("run");
@@ -450,6 +544,60 @@ fn run_with_report(path: &Path) -> Output {
         .args(["run", "--report", "run.json"])
         .output()
         .unwrap()
+}
+
+fn collect(path: &Path) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_rssongithub"))
+        .current_dir(path)
+        .args(["collect", "--collection-run-id", "42"])
+        .output()
+        .unwrap()
+}
+
+fn render(path: &Path, renderer: &str, rich_renderer_root: Option<&Path>) -> Output {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_rssongithub"));
+    command
+        .current_dir(path)
+        .args(["render", "--renderer", renderer, "--report", "render.json"]);
+    if let Some(renderer_root) = rich_renderer_root {
+        command.arg("--rich-renderer-root").arg(renderer_root);
+    }
+    command.output().unwrap()
+}
+
+fn set_site_model_generated_at(path: &Path, generated_at: &str) {
+    let mut model = read_json(path, "site-model.json");
+    model["generated_at"] = serde_json::json!(generated_at);
+    std::fs::write(
+        path.join("site-model.json"),
+        serde_json::to_vec_pretty(&model).unwrap(),
+    )
+    .unwrap();
+}
+
+fn build_time(html: &str) -> DateTime<FixedOffset> {
+    let marker = r#"<time class="build-time" datetime=""#;
+    let start = html.find(marker).expect("build time element") + marker.len();
+    let end = start + html[start..].find('"').expect("closed build time datetime");
+    DateTime::parse_from_rfc3339(&html[start..end]).expect("valid build time")
+}
+
+fn feed_build_times(path: &Path) -> Vec<DateTime<FixedOffset>> {
+    let mut times = std::fs::read_dir(path.join("public/feeds"))
+        .unwrap()
+        .map(|entry| {
+            let feed_path = entry.unwrap().path();
+            assert_eq!(
+                feed_path.extension().and_then(|value| value.to_str()),
+                Some("xml")
+            );
+            let feed = Channel::read_from(std::fs::read(feed_path).unwrap().as_slice()).unwrap();
+            DateTime::parse_from_rfc2822(feed.last_build_date().expect("RSS last build date"))
+                .unwrap()
+        })
+        .collect::<Vec<_>>();
+    times.sort();
+    times
 }
 
 fn read_report(path: &Path) -> serde_json::Value {

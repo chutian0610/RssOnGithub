@@ -39,12 +39,45 @@ a { color: var(--accent); }
   margin: auto;
 }
 
+.site-header {
+  display: flex;
+  justify-content: flex-end;
+  margin: 1.6rem auto 0;
+}
+
+.site-links {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+
+.build-time {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.repo-link {
+  display: inline-block;
+  padding: 0.32rem 0.62rem;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  font-size: 0.85rem;
+  line-height: 1.2;
+  text-decoration: none;
+}
+
+.repo-link:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
 .masthead {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 2rem;
   padding: 2.4rem 0 1.5rem;
+  margin-top: 0.8rem;
 }
 
 .masthead h1 {

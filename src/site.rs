@@ -3,7 +3,7 @@ use std::fs;
 use std::path::Path;
 
 use anyhow::{Context, Result, ensure};
-use chrono::{Datelike, NaiveDate, Utc};
+use chrono::{DateTime, Datelike, NaiveDate, SecondsFormat, Utc};
 use html_escape::{encode_double_quoted_attribute, encode_text};
 use rss::{Channel, ChannelBuilder, Guid, ItemBuilder};
 
@@ -37,10 +37,18 @@ pub fn render(config: &Config, state: &State, out: &Path) -> Result<GeneratedSit
 }
 
 pub fn render_plain(model: &SiteModel, out: &Path) -> Result<RenderedSite> {
-    let feeds = render_feeds(model, out)?;
-    let entry_pages = render_entries(model, out)?;
-    let date_indexes = render_date_indexes(model, out)?;
-    render_home(model, out)?;
+    render_plain_at(model, out, Utc::now())
+}
+
+fn render_plain_at(
+    model: &SiteModel,
+    out: &Path,
+    generated_at: DateTime<Utc>,
+) -> Result<RenderedSite> {
+    let feeds = render_feeds(model, out, generated_at)?;
+    let entry_pages = render_entries(model, out, generated_at)?;
+    let date_indexes = render_date_indexes(model, out, generated_at)?;
+    render_home(model, out, generated_at)?;
     write_file(&out.join("site.css"), include_bytes!("site.css"), 0o644)?;
     validate_feeds(out, feeds)?;
 
@@ -52,9 +60,20 @@ pub fn render_plain(model: &SiteModel, out: &Path) -> Result<RenderedSite> {
 }
 
 pub fn render_rich(model: &SiteModel, out: &Path, renderer_root: &Path) -> Result<RenderedSite> {
-    let feeds = render_feeds(model, out)?;
-    rich::render(model, out, renderer_root)?;
-    validate_feeds(out, feeds)?;
+    render_rich_at(model, out, renderer_root, Utc::now())
+}
+
+fn render_rich_at(
+    model: &SiteModel,
+    out: &Path,
+    renderer_root: &Path,
+    rendered_at: DateTime<Utc>,
+) -> Result<RenderedSite> {
+    let rendered = tempfile::tempdir().context("create rendered site staging directory")?;
+    rich::render(model, rendered.path(), renderer_root, rendered_at)?;
+    let feeds = render_feeds(model, rendered.path(), rendered_at)?;
+    validate_feeds(rendered.path(), feeds)?;
+    rich::replace_output(rendered.path(), out)?;
     let entry_pages = model.entries.len();
     let date_indexes = model
         .archive
@@ -73,10 +92,16 @@ mod rich {
     use std::{fs, path::Path, process::Command};
 
     use anyhow::{Context, Result};
+    use chrono::{DateTime, Utc};
 
-    use super::SiteModel;
+    use super::{REPOSITORY_URL, SiteModel, rendered_at_attribute, rendered_at_display};
 
-    pub(super) fn render(model: &SiteModel, out: &Path, renderer_root: &Path) -> Result<()> {
+    pub(super) fn render(
+        model: &SiteModel,
+        out: &Path,
+        renderer_root: &Path,
+        rendered_at: DateTime<Utc>,
+    ) -> Result<()> {
         let build_root = tempfile::tempdir().context("create rich renderer build directory")?;
         copy_tree(renderer_root, build_root.path())
             .with_context(|| format!("copy rich renderer from {}", renderer_root.display()))?;
@@ -86,6 +111,21 @@ mod rich {
                 .parent()
                 .context("rich renderer data directory")?,
         )?;
+        let metadata_path = build_root.path().join("src/data/render.json");
+        fs::create_dir_all(
+            metadata_path
+                .parent()
+                .context("rich renderer data directory")?,
+        )?;
+        fs::write(
+            &metadata_path,
+            serde_json::to_vec_pretty(&serde_json::json!({
+                "rendered_at": rendered_at_attribute(rendered_at),
+                "rendered_at_display": rendered_at_display(rendered_at),
+                "repository_url": REPOSITORY_URL,
+            }))?,
+        )
+        .with_context(|| format!("write {}", metadata_path.display()))?;
         fs::write(&model_path, serde_json::to_vec_pretty(model)?)
             .with_context(|| format!("write {}", model_path.display()))?;
 
@@ -113,6 +153,22 @@ mod rich {
         copy_tree(&build_root.path().join("dist"), out)
             .context("copy rich renderer build output")?;
         Ok(())
+    }
+
+    pub(super) fn replace_output(source: &Path, target: &Path) -> Result<()> {
+        fs::create_dir_all(target).context("create site output directory")?;
+        for entry in fs::read_dir(target)
+            .with_context(|| format!("read existing site output {}", target.display()))?
+        {
+            let path = entry?.path();
+            if path.is_dir() {
+                fs::remove_dir_all(&path).with_context(|| format!("remove {}", path.display()))?;
+            } else {
+                fs::remove_file(&path).with_context(|| format!("remove {}", path.display()))?;
+            }
+        }
+        copy_tree(source, target)
+            .with_context(|| format!("copy rendered site into {}", target.display()))
     }
 
     fn run_command(command: &mut Command, description: &'static str) -> Result<()> {
@@ -147,7 +203,7 @@ mod rich {
     }
 }
 
-fn render_feeds(model: &SiteModel, out: &Path) -> Result<usize> {
+fn render_feeds(model: &SiteModel, out: &Path, rendered_at: DateTime<Utc>) -> Result<usize> {
     let mut feeds = 0;
     for source in &model.sources {
         let items = model
@@ -183,6 +239,7 @@ fn render_feeds(model: &SiteModel, out: &Path) -> Result<usize> {
             .title(xml_text(&source.title))
             .link(source.url.clone())
             .description(format!("{} 的文章更新", xml_text(&source.title)))
+            .last_build_date(rendered_at.to_rfc2822())
             .items(items)
             .build();
         write_file(
@@ -222,7 +279,7 @@ fn validate_feeds(out: &Path, expected: usize) -> Result<()> {
     Ok(())
 }
 
-fn render_entries(model: &SiteModel, out: &Path) -> Result<usize> {
+fn render_entries(model: &SiteModel, out: &Path, rendered_at: DateTime<Utc>) -> Result<usize> {
     for entry in &model.entries {
         let source = model
             .source(&entry.source_id)
@@ -247,14 +304,14 @@ fn render_entries(model: &SiteModel, out: &Path) -> Result<usize> {
         );
         write_file(
             &out.join(relative_entry_path(entry)),
-            page(&entry.title, &body, "../../").as_bytes(),
+            page(&entry.title, &body, "../../", rendered_at).as_bytes(),
             0o644,
         )?;
     }
     Ok(model.entries.len())
 }
 
-fn render_date_indexes(model: &SiteModel, out: &Path) -> Result<usize> {
+fn render_date_indexes(model: &SiteModel, out: &Path, rendered_at: DateTime<Utc>) -> Result<usize> {
     let mut indexes = 0;
     for year in &model.archive {
         for month in &year.months {
@@ -276,7 +333,7 @@ fn render_date_indexes(model: &SiteModel, out: &Path) -> Result<usize> {
                 body.push_str("</ol>");
                 write_file(
                     &out.join(format!("daily/{}.html", day.date)),
-                    page(&format_date(day.date), &body, "../").as_bytes(),
+                    page(&format_date(day.date), &body, "../", rendered_at).as_bytes(),
                     0o644,
                 )?;
                 indexes += 1;
@@ -286,7 +343,7 @@ fn render_date_indexes(model: &SiteModel, out: &Path) -> Result<usize> {
     Ok(indexes)
 }
 
-fn render_home(model: &SiteModel, out: &Path) -> Result<()> {
+fn render_home(model: &SiteModel, out: &Path, rendered_at: DateTime<Utc>) -> Result<()> {
     let mut index = String::from(
         "<header class=\"masthead\"><div class=\"brand\"><h1>RssOnGithub</h1><p>每天收录可订阅的技术写作</p></div><nav aria-label=\"RSS 订阅\"><ul class=\"feeds\">",
     );
@@ -315,7 +372,7 @@ fn render_home(model: &SiteModel, out: &Path) -> Result<()> {
 
     write_file(
         &out.join("index.html"),
-        page("每日阅读", &index, "").as_bytes(),
+        page("每日阅读", &index, "", rendered_at).as_bytes(),
         0o644,
     )?;
     Ok(())
@@ -392,12 +449,32 @@ fn format_month_day(day: NaiveDate) -> String {
     format!("{}月{}日", day.month(), day.day())
 }
 
-fn page(title: &str, content: &str, base: &str) -> String {
+fn page(title: &str, content: &str, base: &str, rendered_at: DateTime<Utc>) -> String {
     let title = encode_text(title);
+    let rendered_at_attribute = rendered_at_attribute(rendered_at);
+    let rendered_at_display = rendered_at_display(rendered_at);
+    let site_header = format!(
+        "<header class=\"site-header\"><nav class=\"site-links\" aria-label=\"站点链接\"><time class=\"build-time\" datetime=\"{rendered_at_attribute}\">RSS 生成于 {rendered_at_display} Asia/Shanghai</time><a class=\"repo-link\" href=\"{REPOSITORY_URL}\" rel=\"noopener noreferrer\">GitHub 仓库</a></nav></header>"
+    );
     format!(
         "<!doctype html>\n<html lang=\"zh-CN\"><head><meta charset=\"utf-8\">\n\
          <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n\
          <title>{title} | RssOnGithub</title><link rel=\"stylesheet\" href=\"{base}site.css\"></head>\n\
-         <body><main>{content}</main></body></html>\n"
+         <body><main>{site_header}{content}</main></body></html>\n"
     )
+}
+
+const REPOSITORY_URL: &str = "https://github.com/chutian0610/RssOnGithub";
+
+fn rendered_at_attribute(rendered_at: DateTime<Utc>) -> String {
+    rendered_at
+        .with_timezone(&chrono_tz::Asia::Shanghai)
+        .to_rfc3339_opts(SecondsFormat::Secs, true)
+}
+
+fn rendered_at_display(rendered_at: DateTime<Utc>) -> String {
+    rendered_at
+        .with_timezone(&chrono_tz::Asia::Shanghai)
+        .format("%Y年%m月%d日 %H:%M:%S")
+        .to_string()
 }
