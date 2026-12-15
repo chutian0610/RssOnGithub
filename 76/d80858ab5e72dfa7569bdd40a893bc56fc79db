@@ -1,0 +1,26 @@
+tests/cli.rs
+  s_d9d8e12c7ad680::t_a5fb3a645fbf1d 957
+  s_d9d8e12c7ad680::t_cc8aebcd5f9fdf 1208
+  s_d9d8e12c7ad680::t_db16313d1ecdd7 52
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "76d80858ab5e72dfa7569bdd40a893bc56fc79db",
+  "prompts": {},
+  "sessions": {
+    "s_d9d8e12c7ad680": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26411-cf16-7de3-b8e0-7cd06208ad7f",
+        "model": "zcode/GLM-5.3-Flash"
+      },
+      "human_author": "victorchu <victorchu0610@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_a5fb3a645fbf1d": 114,
+    "t_cc8aebcd5f9fdf": 114,
+    "t_db16313d1ecdd7": 114
+  }
+}
