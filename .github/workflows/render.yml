@@ -183,7 +183,7 @@ jobs:
         run: |
           # The helper receives GH_TOKEN from Git's execution environment.
           # shellcheck disable=SC2016
-          credential_helper='f() { printf "username=x-access-token\npassword=%s\n" "$GH_TOKEN"; }; f'
+          credential_helper='!f() { printf "username=x-access-token\npassword=%s\n" "$GH_TOKEN"; }; f'
 
           ./scripts/publish-gh-pages.sh \
             --source-dir public \
