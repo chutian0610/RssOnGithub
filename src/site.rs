@@ -48,6 +48,7 @@ fn render_plain_at(
     let feeds = render_feeds(model, out, generated_at)?;
     render_aggregate_feed(model, out, generated_at)?;
     render_opml(model, out)?;
+    render_source_catalog(model, out, generated_at)?;
     let entry_pages = render_entries(model, out, generated_at)?;
     let date_indexes = render_date_indexes(model, out, generated_at)?;
     render_home(model, out, generated_at)?;
@@ -341,6 +342,52 @@ fn render_opml(model: &SiteModel, out: &Path) -> Result<()> {
     Ok(())
 }
 
+fn render_source_catalog(model: &SiteModel, out: &Path, rendered_at: DateTime<Utc>) -> Result<()> {
+    let mut body = String::from(
+        "<header class=\"page-head\"><nav aria-label=\"页面导航\"><a href=\"../index.html\">首页</a></nav><h1>来源目录</h1><nav aria-label=\"批量订阅\"><ul class=\"feeds\"><li><a href=\"../rss.xml\" aria-label=\"订阅全部来源 RSS\">全部 RSS</a></li><li><a href=\"../opml.xml\" download=\"opml.xml\" aria-label=\"下载 OPML 批量导入文件\">OPML 导入</a></li></ul></nav></header><ol class=\"sources\">",
+    );
+    for source in &model.sources {
+        let entries = model
+            .entries
+            .iter()
+            .filter(|entry| entry.source_id == source.id)
+            .collect::<Vec<_>>();
+        let latest = entries.iter().max_by_key(|entry| entry.archive_date);
+        let source_text = encode_text(&source.title);
+        let source_attribute = encode_double_quoted_attribute(&source.title);
+        let feed_url = format!("../feeds/{}.xml", source.id);
+        let feed_attribute = encode_double_quoted_attribute(&feed_url);
+        let site_attribute = encode_double_quoted_attribute(&source.url);
+        let _ = write!(
+            body,
+            "<li><h2>{source_text}</h2><p class=\"count\">{} 篇</p>",
+            entries.len()
+        );
+        if let Some(entry) = latest {
+            let _ = write!(
+                body,
+                "<p class=\"meta\">最近更新<time datetime=\"{}\">{}</time></p>",
+                entry.archive_date,
+                format_date(entry.archive_date)
+            );
+        } else {
+            body.push_str("<p class=\"meta\">暂无条目</p>");
+        }
+        let _ = write!(
+            body,
+            "<nav aria-label=\"{source_attribute} 订阅\"><a href=\"{feed_attribute}\" aria-label=\"订阅 {source_attribute} RSS\">RSS</a><a href=\"{site_attribute}\" rel=\"noopener noreferrer\">原文站点</a></nav></li>"
+        );
+    }
+    body.push_str("</ol>");
+
+    write_file(
+        &out.join("sources/index.html"),
+        page("来源目录", &body, "../", rendered_at).as_bytes(),
+        0o644,
+    )?;
+    Ok(())
+}
+
 fn render_entries(model: &SiteModel, out: &Path, rendered_at: DateTime<Utc>) -> Result<usize> {
     for entry in &model.entries {
         let source = model
@@ -407,17 +454,8 @@ fn render_date_indexes(model: &SiteModel, out: &Path, rendered_at: DateTime<Utc>
 
 fn render_home(model: &SiteModel, out: &Path, rendered_at: DateTime<Utc>) -> Result<()> {
     let mut index = String::from(
-        "<header class=\"masthead\"><div class=\"brand\"><h1>RssOnGithub</h1><p>每天收录可订阅的技术写作</p></div><nav aria-label=\"RSS 订阅\"><ul class=\"feeds\"><li><a href=\"rss.xml\" aria-label=\"订阅全部来源 RSS\">全部 RSS</a></li>",
+        "<header class=\"masthead\"><div class=\"brand\"><h1>RssOnGithub</h1><p>每天收录可订阅的技术写作</p></div><nav aria-label=\"站点导航\"><ul class=\"feeds\"><li><a href=\"sources/\" aria-label=\"打开来源目录\">来源目录</a></li><li><a href=\"rss.xml\" aria-label=\"订阅全部来源 RSS\">全部 RSS</a></li>",
     );
-    for source in &model.sources {
-        let feed_path = format!("feeds/{}.xml", source.id);
-        let source_text = encode_text(&source.title);
-        let source_attribute = encode_double_quoted_attribute(&source.title);
-        write!(
-            index,
-            "<li><a href=\"{feed_path}\" aria-label=\"订阅 {source_attribute} RSS\">{source_text} RSS</a></li>"
-        )?;
-    }
     index.push_str(
         "<li><a href=\"opml.xml\" download=\"opml.xml\" aria-label=\"下载 OPML 批量导入文件\">OPML 导入</a></li>",
     );

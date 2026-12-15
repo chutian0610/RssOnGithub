@@ -247,8 +247,9 @@ fn renders_magazine_home_and_readable_article_day() {
         "newest={newest_position}, older={older_position}"
     );
     assert!(index.contains("RssOnGithub"));
-    assert!(index.contains(r#"aria-label="订阅 plantegg RSS""#));
-    assert!(index.contains("feeds/plantegg.xml"));
+    assert!(index.contains(r#"aria-label="打开来源目录""#));
+    assert!(index.contains(r#"href="sources/""#));
+    assert!(!index.contains("feeds/plantegg.xml"));
     assert!(index.contains("2025年4月3日"));
     assert!(index.contains("2025年4月2日"));
     assert!(index.contains("daily/2025-04-03.html"));
@@ -388,6 +389,53 @@ fn renders_aggregate_rss_and_bulk_import_entries_on_the_home_page() {
     assert!(index.contains(">全部 RSS</a>"));
     assert!(index.contains(r#"href="opml.xml""#));
     assert!(index.contains(">OPML 导入</a>"));
+    assert!(index.contains(r#"href="sources/""#));
+    assert!(index.contains(">来源目录</a>"));
+    assert!(!index.contains(r#"href="feeds/sample.xml""#));
+    assert!(!index.contains(r#"href="feeds/other.xml""#));
+}
+
+#[test]
+fn renders_source_catalog_with_empty_sources_and_limits_home_entries() {
+    let server = Server::start();
+    let temp = tempdir().unwrap();
+    configure_pagination(temp.path(), &server, "");
+    add_other_source(temp.path(), &server);
+    add_empty_source(temp.path(), &server);
+    expect_success(&collect(temp.path()));
+    expect_success(&render(temp.path(), "plain", None));
+
+    let catalog = std::fs::read_to_string(temp.path().join("public/sources/index.html")).unwrap();
+    let sample_position = catalog.find("<h2>Sample</h2>").unwrap();
+    let other_position = catalog.find("<h2>Other</h2>").unwrap();
+    let empty_position = catalog.find("<h2>Empty</h2>").unwrap();
+    assert!(sample_position < other_position);
+    assert!(other_position < empty_position);
+
+    for source_id in ["sample", "other", "empty"] {
+        assert!(catalog.contains(&format!(r#"href="../feeds/{source_id}.xml""#)));
+    }
+    assert!(catalog.contains(&format!(r#"href="{}/page-one""#, server.url)));
+    assert!(catalog.contains(&format!(r#"href="{}/articles""#, server.url)));
+    assert!(catalog.contains(&format!(r#"href="{}/unavailable""#, server.url)));
+    assert!(catalog.contains("Sample</h2><p class=\"count\">2 篇</p>"));
+    assert!(catalog.contains("Other</h2><p class=\"count\">1 篇</p>"));
+    assert!(catalog.contains("Empty</h2><p class=\"count\">0 篇</p>"));
+    assert!(catalog.contains(r#"<time datetime="2025-02-03">2025年2月3日</time>"#));
+    assert!(catalog.contains("暂无条目"));
+    assert!(catalog.contains(r#"href="../rss.xml""#));
+    assert!(catalog.contains(r#"href="../opml.xml""#));
+
+    let index = std::fs::read_to_string(temp.path().join("public/index.html")).unwrap();
+    assert!(index.contains(r#"href="sources/""#));
+    assert!(index.contains(r#"href="rss.xml""#));
+    assert!(index.contains(r#"href="opml.xml""#));
+    assert!(!index.contains(r#"href="feeds/sample.xml""#));
+    assert!(!index.contains(r#"href="feeds/other.xml""#));
+    assert!(!index.contains(r#"href="feeds/empty.xml""#));
+    assert!(!index.contains(r#"aria-label="订阅 Sample RSS""#));
+    assert!(!index.contains(r#"aria-label="订阅 Other RSS""#));
+    assert!(!index.contains(r#"aria-label="订阅 Empty RSS""#));
 }
 
 #[test]
@@ -601,6 +649,55 @@ fn renders_repository_link_and_updates_rich_rss_build_time() {
 }
 
 #[test]
+#[ignore = "requires npm"]
+fn renders_rich_source_catalog_with_empty_sources_and_limits_home_entries() {
+    let server = Server::start();
+    let temp = tempdir().unwrap();
+    configure_pagination(temp.path(), &server, "");
+    add_other_source(temp.path(), &server);
+    add_empty_source(temp.path(), &server);
+    expect_success(&collect(temp.path()));
+    let renderer_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("renderer/rich");
+    expect_success(&render(temp.path(), "rich", Some(&renderer_root)));
+
+    let catalog = std::fs::read_to_string(temp.path().join("public/sources/index.html")).unwrap();
+    let sample_position = catalog.find("<h2>Sample</h2>").unwrap();
+    let other_position = catalog.find("<h2>Other</h2>").unwrap();
+    let empty_position = catalog.find("<h2>Empty</h2>").unwrap();
+    assert!(sample_position < other_position);
+    assert!(other_position < empty_position);
+    for source_id in ["sample", "other", "empty"] {
+        assert!(catalog.contains(&format!(r#"href="../feeds/{source_id}.xml""#)));
+    }
+    let sample_section = &catalog[sample_position..other_position];
+    let other_section = &catalog[other_position..empty_position];
+    let empty_section = &catalog[empty_position..];
+    assert!(sample_section.contains(r#"<p class="count">2 篇</p>"#));
+    assert!(other_section.contains(r#"<p class="count">1 篇</p>"#));
+    assert!(empty_section.contains(r#"<p class="count">0 篇</p>"#));
+    assert!(sample_section.contains(&format!(r#"href="{}/page-one""#, server.url)));
+    assert!(other_section.contains(&format!(r#"href="{}/articles""#, server.url)));
+    assert!(empty_section.contains(&format!(r#"href="{}/unavailable""#, server.url)));
+    assert!(other_section.contains(r#"<time datetime="2025-02-03">"#));
+    assert!(empty_section.contains("暂无条目"));
+    assert!(catalog.contains("暂无条目"));
+    assert!(catalog.contains(r#"href="../rss.xml""#));
+    assert!(catalog.contains(r#"href="../opml.xml""#));
+
+    let index = std::fs::read_to_string(temp.path().join("public/index.html")).unwrap();
+    assert!(index.contains(r#"href="sources/""#));
+    assert!(index.contains(r#"href="rss.xml""#));
+    assert!(index.contains(r#"href="opml.xml""#));
+    assert!(!index.contains(r#"href="feeds/sample.xml""#));
+    assert!(!index.contains(r#"href="feeds/other.xml""#));
+    assert!(!index.contains(r#"href="feeds/empty.xml""#));
+    assert!(!index.contains("data-source-filter"));
+    assert!(index.contains("entries/sample/"));
+    assert!(index.contains("daily/"));
+    assert!(temp.path().join("public/daily/2025-04-03.html").is_file());
+}
+
+#[test]
 #[ignore = "requires Chrome or Chromium"]
 fn navigates_rendered_pages_and_fetches_javascript_article_content() {
     let server = Server::start();
@@ -681,6 +778,18 @@ fn add_other_source(path: &Path, server: &Server) {
         path.join("sources.yml"),
         format!(
             "{config}  - id: other\n    title: Other\n    url: {base}/articles\n    selectors:\n      item: article\n      title: a\n      link: a\n      date: time\n",
+            base = server.url
+        ),
+    )
+    .unwrap();
+}
+
+fn add_empty_source(path: &Path, server: &Server) {
+    let config = std::fs::read_to_string(path.join("sources.yml")).unwrap();
+    std::fs::write(
+        path.join("sources.yml"),
+        format!(
+            "{config}  - id: empty\n    title: Empty\n    url: {base}/unavailable\n    selectors:\n      item: article\n      title: a\n      link: a\n",
             base = server.url
         ),
     )

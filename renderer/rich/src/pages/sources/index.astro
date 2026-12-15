@@ -1,0 +1,47 @@
+---
+import Site from '../../layouts/Site.astro';
+import model from '../../data/site-model.json';
+import { escapeHtml } from '../../lib/html';
+
+const sourceEntries = new Map(
+  model.sources.map((source) => [
+    source.id,
+    model.entries.filter((entry) => entry.source_id === source.id),
+  ]),
+);
+
+const body = `
+  <div class="shell"><section class="source-catalog" aria-labelledby="sources-heading">
+    <header class="page-head">
+      <p class="meta"><a href="../index.html">首页</a></p>
+      <h1 id="sources-heading">来源目录</h1>
+      <nav class="rss-links" aria-label="批量订阅">
+        <a href="../rss.xml">全部 RSS</a>
+        <a href="../opml.xml" download="opml.xml">OPML 导入</a>
+      </nav>
+    </header>
+    <ol class="sources">
+      ${model.sources.map((source) => {
+        const entries = sourceEntries.get(source.id) ?? [];
+        const latest = entries.reduce(
+          (current, entry) => (!current || entry.archive_date > current.archive_date ? entry : current),
+          undefined,
+        );
+        return `
+          <li>
+            <h2>${escapeHtml(source.title)}</h2>
+            <p class="count">${entries.length} 篇</p>
+            ${latest ? `<p class="meta">最近更新<time datetime="${latest.archive_date}">${latest.archive_date}</time></p>` : '<p class="meta">暂无条目</p>'}
+            <nav aria-label="${escapeHtml(source.title)} 订阅">
+              <a href="../feeds/${escapeHtml(source.id)}.xml">RSS</a>
+              <a href="${escapeHtml(source.url)}" rel="noopener noreferrer">原文站点</a>
+            </nav>
+          </li>
+        `;
+      }).join('')}
+    </ol>
+  </section></div>
+`;
+---
+
+<Site title="来源目录" base="" body={body} />

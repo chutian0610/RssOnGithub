@@ -62,18 +62,6 @@ const { title, base, body } = Astro.props;
         themeToggle.textContent = dark ? '浅色' : '深色';
       });
 
-      const buttons = [...document.querySelectorAll<HTMLButtonElement>('[data-source-filter]')];
-      const cards = [...document.querySelectorAll<HTMLElement>('[data-source]')];
-      buttons.forEach((button) => {
-        button.addEventListener('click', () => {
-          const source = button.dataset.sourceFilter;
-          buttons.forEach((item) => item.classList.toggle('active', item === button));
-          cards.forEach((card) => {
-            card.classList.toggle('hidden', source !== 'all' && card.dataset.source !== source);
-          });
-        });
-      });
-
       const progress = document.querySelector('.progress');
       const toTop = document.querySelector('.to-top');
       const updateScroll = () => {

@@ -6,7 +6,7 @@ export default defineConfig({
   output: 'static',
   build: {
     assets: 'assets',
-    format: 'file'
+    format: 'preserve'
   },
   prefetch: {
     prefetchAll: true

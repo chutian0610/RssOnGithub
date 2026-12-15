@@ -151,6 +151,40 @@ summary:focus-visible {
   background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
 
+.sources {
+  display: grid;
+  gap: 1.1rem;
+  max-width: 54rem;
+  margin: 1.8rem auto 4rem;
+  padding: 0;
+  list-style: none;
+}
+
+.sources li {
+  padding: 1.35rem;
+  border: 1px solid var(--rule);
+  border-radius: 0.9rem;
+  background: var(--surface);
+}
+
+.sources h2 {
+  margin: 0;
+  font-family: var(--display-font);
+  font-size: 1.45rem;
+  font-weight: 650;
+}
+
+.sources .count,
+.sources .meta {
+  margin: 0.45rem 0 0;
+}
+
+.sources nav {
+  display: flex;
+  gap: 1rem;
+  margin-top: 0.9rem;
+}
+
 .home-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 18.5rem;

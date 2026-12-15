@@ -7,19 +7,14 @@ const sourceTitle = new Map(model.sources.map((source) => [source.id, source.tit
 const latest = model.latest
   .map((reference) => model.entries.find((entry) => entry.source_id === reference.source_id && entry.entry_id === reference.entry_id))
   .filter((entry) => entry !== undefined);
-const sourceIds = [...new Set(latest.map((entry) => entry.source_id))];
 const body = `
   <div class="shell">
     <header class="masthead">
       <div><h1>RssOnGithub</h1><p>每天收录可订阅的技术写作</p></div>
       <div class="controls">
-        <div class="source-filter">
-          <button type="button" class="active" data-source-filter="all">全部</button>
-          ${sourceIds.map((id) => `<button type="button" data-source-filter="${escapeHtml(id)}">${escapeHtml(sourceTitle.get(id))}</button>`).join('')}
-        </div>
-        <nav class="rss-links" aria-label="RSS 订阅">
+        <nav class="rss-links" aria-label="站点导航">
+          <a href="sources/">来源目录</a>
           <a href="rss.xml">全部 RSS</a>
-          ${model.sources.map((source) => `<a href="feeds/${escapeHtml(source.id)}.xml">${escapeHtml(source.title)} RSS</a>`).join('')}
           <a href="opml.xml" download="opml.xml">OPML 导入</a>
         </nav>
       </div>

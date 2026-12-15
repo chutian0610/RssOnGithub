@@ -12,9 +12,9 @@ cargo build --locked --release
   --site-model site-model.json --out public --renderer plain
 ```
 
-默认配置抓取 [plantegg 的归档页](https://plantegg.github.io/archives/) 和 [Kris 的博客](https://kriszhang.com/)。打开 `public/index.html` 可以预览阅读页；条目页在 `public/entries/<source>/<entry-id>.html`，日期索引在 `public/daily/YYYY-MM-DD.html`，每个来源的 RSS 在 `public/feeds/<id>.xml`。
+默认配置抓取 [plantegg 的归档页](https://plantegg.github.io/archives/) 和 [Kris 的博客](https://kriszhang.com/)。打开 `public/index.html` 可以预览阅读页；来源目录在 `public/sources/index.html`，条目页在 `public/entries/<source>/<entry-id>.html`，日期索引在 `public/daily/YYYY-MM-DD.html`，每个来源的 RSS 在 `public/feeds/<id>.xml`。
 
-`entry_id` 是 `source_id`、换行和原文链接的 SHA-256，因此完整保留为 64 位小写十六进制。日期优先取源站的发布时间，缺失时使用首次发现时间。阅读页按配置中的时区分组，默认是 `Asia/Shanghai`。聚合 RSS 在 `public/rss.xml`，保留全站最近 100 篇；OPML 批量导入文件在 `public/opml.xml`。每个来源的 RSS 也保留最近 100 篇，条目页使用已保存的全部条目。一个来源抓取失败时，已有条目仍会参与生成。如果所有来源都失败，CLI 会返回非零退出码。
+`entry_id` 是 `source_id`、换行和原文链接的 SHA-256，因此完整保留为 64 位小写十六进制。日期优先取源站的发布时间，缺失时使用首次发现时间。阅读页按配置中的时区分组，默认是 `Asia/Shanghai`。聚合 RSS 在 `public/rss.xml`，保留全站最近 100 篇；OPML 批量导入文件在 `public/opml.xml`。每个来源的 RSS 也保留最近 100 篇，条目页使用已保存的全部条目。来源目录展示全部配置来源，包括暂无条目的来源；首页只保留来源目录、聚合 RSS 和 OPML 入口。一个来源抓取失败时，已有条目仍会参与生成。如果所有来源都失败，CLI 会返回非零退出码。
 
 ## 配置来源
 
