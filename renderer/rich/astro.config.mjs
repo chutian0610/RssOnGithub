@@ -2,7 +2,7 @@ import { defineConfig } from 'astro/config';
 
 export default defineConfig({
   site: 'https://github.victorchu.info',
-  base: '/',
+  base: '/RssOnGithub',
   output: 'static',
   build: {
     assets: 'assets',
