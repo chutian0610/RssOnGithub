@@ -1,0 +1,84 @@
+name: Check
+
+on:
+  push:
+    branches:
+      - main
+  pull_request: {}
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: rssongithub-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    env:
+      RSSONGITHUB_CHROME_PATH: /usr/bin/google-chrome
+      ACTIONLINT_VERSION: 1.7.12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Check Chromium integration prerequisite
+        run: test -x "$RSSONGITHUB_CHROME_PATH"
+
+      - name: Install Rust toolchain
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustup component add rustfmt clippy
+
+      - name: Install workflow linters
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends shellcheck
+          mkdir -p .tools
+          bash <(curl -fsSL https://raw.githubusercontent.com/rhysd/actionlint/main/scripts/download-actionlint.bash) \
+            "$ACTIONLINT_VERSION" ./.tools
+
+      - name: Validate workflows
+        run: |
+          shellcheck scripts/*.sh
+          ./.tools/actionlint -color
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Run tests
+        run: cargo test --locked -- --include-ignored
+
+      - name: Run Clippy
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+  rich-renderer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: renderer/rich/package-lock.json
+
+      - name: Build rich renderer
+        working-directory: renderer/rich
+        run: |
+          npm ci --ignore-scripts
+          npm run build

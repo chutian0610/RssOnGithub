@@ -69,6 +69,8 @@ RSS 始终由 `render` 从渲染契约统一生成一次，两个网页渲染器
 
 `Render site` 在采集成功后自动运行，下载触发采集 run 的渲染契约并发布默认 `plain`。也可以手动运行：`collection_run_id` 为空时选择 main 最新成功采集；`renderer` 可显式选择 `plain` 或 `rich`；`publish` 控制手动链路是否发布。渲染失败时不会发布，旧站点保持不变。
 
+`Check` 在 push 和 PR 上运行格式化、测试、Clippy、workflow 和 shell 脚本检查，以及 rich 渲染器构建。渲染 job 会先确认 GitHub runner 可用的 Chrome 路径。发布 job 使用可测试的 `scripts/publish-gh-pages.sh`，force push 后校验 Pages source 仍然是 `gh-pages` 分支的 legacy 部署。
+
 采集和渲染的 Actions Summary 分别显示抓取、渲染和失败原因。原始报告分别是 `rssongithub-collection-report-<attempt>` 和 `rssongithub-render-report-<attempt>`；渲染产物 artifact 保留 14 天，文章历史和渲染契约保留 90 天。发布前先在 **Settings → Pages** 选择 **Deploy from a branch** 和 `gh-pages` 分支。
 
 ## 运行报告
