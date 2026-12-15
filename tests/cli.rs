@@ -935,6 +935,7 @@ fn renders_rich_collapsible_searchable_source_selector() {
     assert!(index.contains("ArrowDown"));
     assert!(index.contains("ArrowUp"));
     assert!(index.contains("Escape"));
+    assert!(!index.contains("/RssOnGithub/"));
 
     assert!(index.contains("entries/source-01/"));
     assert!(index.contains(r#"href="archive/""#));
