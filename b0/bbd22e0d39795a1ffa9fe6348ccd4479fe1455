@@ -1,0 +1,27 @@
+README.md
+  s_d9d8e12c7ad680::t_6c65f560d5e768 68
+.github/workflows/collect.yml
+  s_d9d8e12c7ad680::t_6c65f560d5e768 5
+  s_d9d8e12c7ad680::t_32451dbef1d0b3 6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "b0bbd22e0d39795a1ffa9fe6348ccd4479fe1455",
+  "prompts": {},
+  "sessions": {
+    "s_d9d8e12c7ad680": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26411-cf16-7de3-b8e0-7cd06208ad7f",
+        "model": "zcode/GLM-5.3-Flash"
+      },
+      "human_author": "victorchu <victorchu0610@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_32451dbef1d0b3": 68,
+    "t_6c65f560d5e768": 68,
+    "t_bb8754a1c460d3": 69
+  }
+}
