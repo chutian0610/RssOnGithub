@@ -155,23 +155,51 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-      - name: Package GitHub Pages
-        if: github.event_name == 'workflow_run' || inputs.publish == true
-        uses: actions/upload-pages-artifact@v4
-        with:
-          path: public
-
-  deploy:
+  publish:
     if: github.event_name == 'workflow_run' || inputs.publish == true
     needs: render
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      contents: write
+    concurrency:
+      group: gh-pages
+      cancel-in-progress: false
     steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Download rendered site
+        uses: actions/download-artifact@v7
+        with:
+          name: rssongithub-site-${{ github.run_id }}
+          path: public
+
+      - name: Publish gh-pages branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test -s public/index.html
+          test -s CNAME
+
+          cp CNAME public/CNAME
+          touch public/.nojekyll
+
+          publish_dir="${RUNNER_TEMP}/gh-pages-${GITHUB_RUN_ID}"
+          rm -rf "$publish_dir"
+          mkdir -p "$publish_dir"
+          cp -a public/. "$publish_dir"/
+
+          git -C "$publish_dir" init --initial-branch=gh-pages
+          git -C "$publish_dir" config user.name 'github-actions[bot]'
+          git -C "$publish_dir" config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git -C "$publish_dir" config commit.gpgsign false
+          git -C "$publish_dir" add --all
+          git -C "$publish_dir" commit \
+            -m "Publish rendered site from run ${GITHUB_RUN_ID} (${GITHUB_SHA})"
+
+          git -C "$publish_dir" \
+            -c credential.helper='!f() { printf "username=x-access-token\npassword=%s\n" "$GH_TOKEN"; }; f' \
+            push --force origin "gh-pages:refs/heads/gh-pages"
