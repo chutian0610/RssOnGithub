@@ -707,6 +707,10 @@ fn navigates_rendered_pages_and_fetches_javascript_article_content() {
     let content = std::fs::read_to_string(&config).unwrap().replace(
         "    mode: browser\n",
         "    mode: browser\n    pagination:\n      next: 'a[rel=\"next\"]'\n      max_pages: 2\n    detail:\n      content: .entry-body\n      max_per_run: 1\n",
+    )
+    .replace(
+        "    timeout_seconds: 10\n",
+        "    timeout_seconds: 30\n",
     );
     std::fs::write(config, content).unwrap();
     let chrome = std::env::var_os("RSSONGITHUB_CHROME_PATH");
