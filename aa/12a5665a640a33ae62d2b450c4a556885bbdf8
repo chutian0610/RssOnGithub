@@ -1,0 +1,67 @@
+src/extract.rs
+  s_d9d8e12c7ad680::t_ac92aac48dcff3 19,70
+sources.yml
+  s_d9d8e12c7ad680::t_4b7ee3fec2b082 8-10
+  s_d9d8e12c7ad680::t_3b5c822e4d9414 18,33
+  s_d9d8e12c7ad680::t_22ce2469ef104b 55
+src/config.rs
+  s_d9d8e12c7ad680::t_ac92aac48dcff3 55-56,73-78
+  s_d9d8e12c7ad680::t_93018f020b98ce 79-80
+tests/cli.rs
+  s_d9d8e12c7ad680::t_66c98f5c6e03a1 47-62,160-186,1500-1521,1871
+  s_d9d8e12c7ad680::t_aec0e4fcb8af83 64-65,1872-1873
+  s_d9d8e12c7ad680::t_dbacf0a5fe2a7f 159
+docs/adr/0013-hydrate-rss-items-from-detail-pages.md
+  s_d9d8e12c7ad680::t_4b7ee3fec2b082 1-17
+docs/superpowers/specs/2026-12-16-rss-detail-hydration-design.md
+  s_d9d8e12c7ad680::t_74ba08fa02eace 1-24
+src/collection.rs
+  s_d9d8e12c7ad680::t_c9807ec99df4de 135,139-141,157
+src/fetch.rs
+  s_d9d8e12c7ad680::t_aec0e4fcb8af83 300
+  s_d9d8e12c7ad680::t_b39c4f7cc8a6bc 12,99-110,121-137,148
+  s_d9d8e12c7ad680::t_46f148af0a8a1c 216,226,235
+  s_d9d8e12c7ad680::t_c2c4f227344fb8 227
+  s_d9d8e12c7ad680::t_974450fd5e8340 284
+docs/adr/0012-limit-pagination-and-consume-feeds.md
+  s_d9d8e12c7ad680::t_4b7ee3fec2b082 5,13
+src/state.rs
+  s_d9d8e12c7ad680::t_bd6a6cfb6e56b2 96
+  s_d9d8e12c7ad680::t_46f148af0a8a1c 94
+  s_d9d8e12c7ad680::t_aec0e4fcb8af83 70
+  s_d9d8e12c7ad680::t_c9807ec99df4de 27-28,64-69,71-76,105
+README.md
+  s_d9d8e12c7ad680::t_4b7ee3fec2b082 45
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "aa12a5665a640a33ae62d2b450c4a556885bbdf8",
+  "prompts": {},
+  "sessions": {
+    "s_d9d8e12c7ad680": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26411-cf16-7de3-b8e0-7cd06208ad7f",
+        "model": "zcode/GLM-5.3-Flash"
+      },
+      "human_author": "victorchu <victorchu0610@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_22ce2469ef104b": 154,
+    "t_3b5c822e4d9414": 156,
+    "t_46f148af0a8a1c": 158,
+    "t_4b7ee3fec2b082": 158,
+    "t_66c98f5c6e03a1": 158,
+    "t_74ba08fa02eace": 158,
+    "t_88b5dd1e31ee20": 158,
+    "t_974450fd5e8340": 158,
+    "t_ac92aac48dcff3": 158,
+    "t_aec0e4fcb8af83": 158,
+    "t_b39c4f7cc8a6bc": 158,
+    "t_bd6a6cfb6e56b2": 158,
+    "t_c2c4f227344fb8": 158,
+    "t_c9807ec99df4de": 158
+  }
+}
