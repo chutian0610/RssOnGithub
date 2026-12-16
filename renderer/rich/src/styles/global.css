@@ -46,36 +46,32 @@ a { color: var(--accent); }
   margin: auto;
 }
 
-.site-header {
-  display: flex;
-  justify-content: flex-end;
-  margin: 1.6rem auto 0;
-}
-
-.site-links {
-  display: flex;
-  align-items: center;
-  gap: 0.8rem;
-}
-
 .build-time {
   color: var(--muted);
   font-size: 0.82rem;
 }
 
-.repo-link {
-  display: inline-block;
-  padding: 0.32rem 0.62rem;
-  border: 1px solid var(--rule);
-  border-radius: 999px;
-  font-size: 0.85rem;
-  line-height: 1.2;
-  text-decoration: none;
+.site-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  width: min(74rem, calc(100% - 3rem));
+  margin: 4rem auto 5rem;
+  padding-top: 1.15rem;
+  border-top: 1px solid var(--hairline);
 }
 
-.repo-link:hover {
-  border-color: var(--accent);
-  background: var(--accent-soft);
+.build-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.site-footer .controls {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
 }
 
 .masthead {
@@ -693,6 +689,15 @@ a { color: var(--accent); }
   .card-grid { grid-template-columns: 1fr; }
   .masthead { align-items: flex-start; flex-direction: column; }
   .github-corner { width: 60px; height: 60px; }
+  .site-footer {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 0.7rem;
+    margin-bottom: 6rem;
+  }
+  .site-footer .controls {
+    flex-wrap: wrap;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -796,13 +796,19 @@ fn renders_repository_link_and_updates_rich_rss_build_time() {
     expect_success(&render_rich(temp.path(), &renderer_root));
     let index = std::fs::read_to_string(temp.path().join("public/index.html")).unwrap();
     assert!(index.contains(r#"href="https://github.com/chutian0610/RssOnGithub""#));
-    assert!(index.contains(">GitHub 仓库</a>"));
+    assert!(index.contains(r#"class="github-corner""#));
+    assert!(!index.contains(">GitHub 仓库</a>"));
     assert!(index.contains(r#"href="rss.xml""#));
     assert!(index.contains(">全部 RSS</a>"));
     assert!(index.contains(r#"href="opml.xml""#));
     assert!(index.contains(">OPML 导入</a>"));
     assert!(index.contains(r#"<time class="build-time" datetime=""#));
     assert!(index.contains("Asia/Shanghai"));
+    assert!(index.contains(r#"<footer class="site-footer">"#));
+    assert!(
+        index.find(r#"<footer class="site-footer">"#).unwrap()
+            < index.find(r#"class="build-time""#).unwrap()
+    );
     let first_page_time = build_time(&index);
     let first_feed_times = feed_build_times(temp.path());
     assert!(first_feed_times.contains(&first_page_time));
