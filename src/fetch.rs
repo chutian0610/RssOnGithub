@@ -12,6 +12,7 @@ use crate::{
     config::{Detail, Mode, Source},
     extract::{self, Listing},
 };
+use rss::Channel;
 
 pub struct Fetcher {
     http: reqwest::Client,
@@ -37,7 +38,10 @@ impl Fetcher {
     }
 
     pub async fn listing(&mut self, url: &Url, source: &Source, timezone: Tz) -> Result<Listing> {
-        let selectors = &source.selectors;
+        let selectors = source
+            .selectors
+            .as_ref()
+            .context("HTML source is missing selectors")?;
         let ready = || {
             let wait_for = json!(source.wait_for.as_ref().map(|css| &css.text));
             let item = json!(selectors.item.text);
@@ -58,6 +62,30 @@ impl Fetcher {
             "no valid articles matched the selectors"
         );
         Ok(listing)
+    }
+
+    pub async fn feed(&mut self, url: &Url, source: &Source, timezone: Tz) -> Result<Listing> {
+        let timeout = Duration::from_secs(source.timeout_seconds.get());
+        let response = self
+            .http
+            .get(url.clone())
+            .timeout(timeout)
+            .send()
+            .await?
+            .error_for_status()?;
+        let base = response.url().clone();
+        let now = chrono::Utc::now();
+        let body = response.bytes().await?;
+        let articles = if Self::is_atom_feed(&body) {
+            Self::atom_articles(&body, &base, now)?
+        } else {
+            Self::rss_articles(&body, &base, timezone, now)?
+        };
+
+        Ok(Listing {
+            articles,
+            next: Ok(None),
+        })
     }
 
     pub async fn content(&mut self, url: &str, source: &Source, detail: &Detail) -> Result<String> {
@@ -92,6 +120,7 @@ impl Fetcher {
                 Ok((response.text().await?, base))
             }
             Mode::Browser => self.fetch_browser(url, timeout, &ready()).await,
+            Mode::Rss => bail!("RSS sources do not fetch HTML content"),
         }
     }
 
@@ -123,6 +152,135 @@ impl Fetcher {
         let result = time::timeout_at(deadline, rendered_html(&page, url, ready)).await;
         let _ = time::timeout(Duration::from_secs(3), page.close()).await;
         result.with_context(|| format!("timed out waiting for content at {url}"))?
+    }
+
+    fn atom_articles(
+        body: &[u8],
+        base: &Url,
+        now: chrono::DateTime<chrono::Utc>,
+    ) -> Result<Vec<crate::extract::ListedArticle>> {
+        let feed = atom_syndication::Feed::read_from(body)?;
+        let mut articles = Vec::new();
+        for entry in feed.entries() {
+            let title = entry.title().value.as_str().trim();
+            if title.is_empty() {
+                continue;
+            }
+            let link = entry
+                .links()
+                .iter()
+                .find(|link| link.rel() == "alternate")
+                .or_else(|| entry.links().first())
+                .map(|link| link.href().trim())
+                .and_then(|link| base.join(link).ok())
+                .and_then(crate::http_url::normalize_http_url);
+            let Some(url) = link else {
+                continue;
+            };
+            let published = entry
+                .published()
+                .copied()
+                .unwrap_or_else(|| *entry.updated());
+            if published > now {
+                continue;
+            }
+            let summary = entry
+                .summary()
+                .map(|summary| summary.value.as_str())
+                .map(extract::html_text);
+            let content = entry
+                .content()
+                .filter(|content| {
+                    content.content_type().is_none_or(|content_type| {
+                        matches!(content_type, "text" | "html" | "xhtml")
+                    })
+                })
+                .and_then(|content| content.value())
+                .map(|content| extract::sanitize_html(content, base.clone()))
+                .transpose()?;
+            articles.push(crate::extract::ListedArticle {
+                article: crate::extract::Article {
+                    title: extract::xml_text(title),
+                    url: url.into(),
+                    published: Some(published.to_utc()),
+                    summary,
+                    content,
+                },
+                date_failed: false,
+            });
+        }
+        Ok(articles)
+    }
+
+    fn rss_articles(
+        body: &[u8],
+        base: &Url,
+        timezone: Tz,
+        now: chrono::DateTime<chrono::Utc>,
+    ) -> Result<Vec<crate::extract::ListedArticle>> {
+        let channel = Channel::read_from(std::io::BufReader::new(body))?;
+        let mut articles = Vec::new();
+
+        for item in channel.items() {
+            let Some(title) = item
+                .title()
+                .map(str::trim)
+                .filter(|title| !title.is_empty())
+            else {
+                continue;
+            };
+            let link = item
+                .link()
+                .or_else(|| {
+                    item.guid()
+                        .filter(|guid| guid.is_permalink())
+                        .map(|guid| guid.value())
+                })
+                .and_then(|link| base.join(link.trim()).ok())
+                .and_then(crate::http_url::normalize_http_url);
+            let Some(url) = link else {
+                continue;
+            };
+
+            let date_result = match item.pub_date() {
+                Some(value) => match extract::parse_date(value.trim(), timezone) {
+                    Ok(date) => (Some(date), false),
+                    Err(_) => (None, true),
+                },
+                None => (None, false),
+            };
+            if date_result.0.is_some_and(|date| date > now) {
+                continue;
+            }
+            let summary = item.description().map(extract::html_text);
+            let content = match item.content() {
+                Some(content) => Some(extract::sanitize_html(content, base.clone())?),
+                None if item.description().is_some() => Some(extract::sanitize_html(
+                    item.description().unwrap(),
+                    base.clone(),
+                )?),
+                None => None,
+            };
+            articles.push(crate::extract::ListedArticle {
+                article: crate::extract::Article {
+                    title: extract::xml_text(title),
+                    url: url.into(),
+                    published: date_result.0,
+                    summary,
+                    content,
+                },
+                date_failed: date_result.1,
+            });
+        }
+
+        Ok(articles)
+    }
+
+    fn is_atom_feed(body: &[u8]) -> bool {
+        let prefix_length = body.len().min(256);
+        body[..prefix_length]
+            .windows(6)
+            .any(|window| window == b"<feed>".as_slice() || window == b"<feed ".as_slice())
     }
 
     pub async fn close(&mut self) {

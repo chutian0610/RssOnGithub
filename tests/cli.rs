@@ -23,6 +23,28 @@ const SECOND_PAGE: &str =
     "<article><a href=\"/old-story\">Older</a><time>Date unavailable</time></article>";
 const DATED_SECOND_PAGE: &str =
     "<article><a href=\"/dated-old\">Older</a><time>Posted on 2025-04-02</time></article>";
+const FEED: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>Sample feed</title><link>/</link><description>Test feed</description>
+    <item>
+      <title>Feed story</title><link>/feed-story</link>
+      <pubDate>Mon, 03 Feb 2025 01:00:00 +0800</pubDate>
+      <description><![CDATA[<p>Feed summary</p>]]></description>
+      <content:encoded><![CDATA[<p>Feed body</p>]]></content:encoded>
+    </item>
+  </channel>
+</rss>"#;
+const ATOM_FEED: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>Atom sample</title><id>urn:test:atom</id><updated>2025-02-03T00:00:00Z</updated>
+  <entry>
+    <title>Atom story</title><id>urn:test:atom-story</id>
+    <link href="/atom-story"/><published>2025-02-03T00:00:00Z</published>
+    <content type="html">&lt;p&gt;Atom body&lt;/p&gt;</content>
+  </entry>
+</feed>"#;
+const LIMIT_PAGE: &str = r#"<article><a href="/limit-story-{number}">Limited {number}</a><time>{date}</time></article>{next}"#;
 
 fn dated_first_page() -> String {
     FIRST_PAGE.replace("/page-two", "/dated-page-two")
@@ -90,6 +112,118 @@ fn follows_next_page_and_keeps_entries_with_invalid_dates() {
         published
     );
     assert_eq!(read_report(temp.path())["sources"][0]["date_failures"], 2);
+}
+
+#[test]
+fn collects_feed_items_and_content_directly_from_rss() {
+    let server = Server::start();
+    let temp = tempdir().unwrap();
+    configure_rss(temp.path(), &server);
+    expect_success(&run_with_report(temp.path()));
+
+    let feed = read_feed(temp.path());
+    assert_eq!(feed.items().len(), 1);
+    assert_eq!(feed.items()[0].title(), Some("Feed story"));
+    assert_eq!(feed.items()[0].description(), Some("<p>Feed summary</p>"));
+    assert_eq!(feed.items()[0].content(), Some("<p>Feed body</p>"));
+    assert_eq!(read_report(temp.path())["sources"][0]["mode"], "rss");
+    assert_eq!(read_report(temp.path())["sources"][0]["pages_fetched"], 1);
+    let entry = read_entry_with_title(temp.path(), "sample", "Feed story");
+    assert!(entry.contains("<p>Feed body</p>"));
+
+    let atom_feed_data = std::fs::read(temp.path().join("public/feeds/atom-sample.xml")).unwrap();
+    let atom_feed = Channel::read_from(atom_feed_data.as_slice()).unwrap();
+    assert_eq!(atom_feed.items().len(), 1);
+    assert_eq!(atom_feed.items()[0].title(), Some("Atom story"));
+    assert_eq!(atom_feed.items()[0].content(), Some("<p>Atom body</p>"));
+}
+
+#[test]
+fn stops_html_pagination_at_the_item_limit_without_a_date_window() {
+    let server = Server::start();
+    let temp = tempdir().unwrap();
+    configure_html_limit(
+        temp.path(),
+        &server,
+        "      max_items: 2\n      delay_seconds: 0\n",
+    );
+    let started = std::time::Instant::now();
+    expect_success(&run_with_report(temp.path()));
+    assert!(started.elapsed() < Duration::from_millis(500));
+    assert_eq!(read_feed(temp.path()).items().len(), 2);
+    let report = read_report(temp.path());
+    assert_eq!(report["sources"][0]["pages_fetched"], 2);
+}
+
+#[test]
+fn waits_between_html_pages_for_the_configured_delay() {
+    let server = Server::start();
+    let temp = tempdir().unwrap();
+    configure_html_limit(
+        temp.path(),
+        &server,
+        "      max_items: 10\n      delay_seconds: 1\n",
+    );
+    let started = std::time::Instant::now();
+    expect_success(&run_with_report(temp.path()));
+    assert!(
+        started.elapsed() >= Duration::from_secs(2),
+        "two next-page fetches should wait twice"
+    );
+    assert_eq!(read_feed(temp.path()).items().len(), 3);
+}
+
+#[test]
+fn completes_the_recent_window_even_when_it_exceeds_the_item_limit() {
+    let server = Server::start();
+    let temp = tempdir().unwrap();
+    configure_html_limit(
+        temp.path(),
+        &server,
+        "      max_items: 2\n      recent_days: 36500\n      delay_seconds: 0\n",
+    );
+    expect_success(&run_with_report(temp.path()));
+    assert_eq!(read_feed(temp.path()).items().len(), 3);
+    assert_eq!(read_report(temp.path())["sources"][0]["pages_fetched"], 3);
+}
+
+#[test]
+fn keeps_only_the_configured_recent_window_on_a_mixed_page() {
+    let server = Server::start();
+    let temp = tempdir().unwrap();
+    configure_recent_boundary(temp.path(), &server);
+    expect_success(&run_with_report(temp.path()));
+
+    let feed = read_feed(temp.path());
+    assert_eq!(feed.items().len(), 1);
+    assert_eq!(feed.items()[0].title(), Some("Recent"));
+    let report = read_report(temp.path());
+    assert_eq!(report["sources"][0]["pages_fetched"], 1);
+    assert_eq!(report["sources"][0]["date_failures"], 0);
+}
+
+#[test]
+#[ignore = "requires Chrome or Chromium"]
+fn applies_limits_to_a_browser_source() {
+    let server = Server::start();
+    let temp = tempdir().unwrap();
+    let chrome = std::env::var_os("RSSONGITHUB_CHROME_PATH").expect("Chrome or Chromium path");
+    let _browser_guard = BROWSER_LOCK.lock().unwrap();
+    configure_html_limit(
+        temp.path(),
+        &server,
+        "      max_items: 2\n      recent_days: 36500\n      delay_seconds: 0\n",
+    );
+    let config = temp.path().join("sources.yml");
+    let browser_config = std::fs::read_to_string(&config)
+        .unwrap()
+        .replace("mode: http", "mode: browser")
+        .replace("/limit-page-one", "/browser-limit-page-one");
+    std::fs::write(config, browser_config).unwrap();
+
+    expect_success(&run_with_report_and_chrome(temp.path(), Path::new(&chrome)));
+    assert_eq!(read_feed(temp.path()).items().len(), 3);
+    assert_eq!(read_report(temp.path())["sources"][0]["pages_fetched"], 3);
 }
 
 #[test]
@@ -1295,6 +1429,82 @@ fn configure_pagination(path: &Path, server: &Server, extra: &str) {
     .unwrap();
 }
 
+fn configure_rss(path: &Path, server: &Server) {
+    std::fs::write(
+        path.join("sources.yml"),
+        format!(
+            r#"sources:
+  - id: sample
+    title: Sample
+    url: {base}/feed.xml
+    mode: rss
+    timeout_seconds: 10
+  - id: atom-sample
+    title: Atom Sample
+    url: {base}/atom.xml
+    mode: rss
+    timeout_seconds: 10
+"#,
+            base = server.url
+        ),
+    )
+    .unwrap();
+}
+
+fn configure_html_limit(path: &Path, server: &Server, options: &str) {
+    std::fs::write(
+        path.join("sources.yml"),
+        format!(
+            r#"sources:
+  - id: sample
+    title: Sample
+    url: {base}/limit-page-one
+    mode: http
+    timeout_seconds: 10
+    pagination:
+      next: 'a[rel="next"]'
+      max_pages: 3
+{options}    selectors:
+      item: article
+      title: a
+      link: a
+      date: time
+      date_pattern: '(\d{{4}}-\d{{2}}-\d{{2}})$'
+"#,
+            base = server.url
+        ),
+    )
+    .unwrap();
+}
+
+fn configure_recent_boundary(path: &Path, server: &Server) {
+    std::fs::write(
+        path.join("sources.yml"),
+        format!(
+            r#"sources:
+  - id: sample
+    title: Sample
+    url: {base}/recent-boundary
+    mode: http
+    timeout_seconds: 10
+    pagination:
+      next: 'a[rel="next"]'
+      max_items: 10
+      recent_days: 2
+      delay_seconds: 0
+    selectors:
+      item: article
+      title: a
+      link: a
+      date: time
+      date_pattern: '(\d{{4}}-\d{{2}}-\d{{2}})$'
+"#,
+            base = server.url
+        ),
+    )
+    .unwrap();
+}
+
 fn configure_same_url_sources(path: &Path, server: &Server) {
     let selectors = r#"    selectors:
       item: article
@@ -1386,6 +1596,15 @@ fn run_with_report(path: &Path) -> Output {
         .args(["run", "--report", "run.json"])
         .output()
         .unwrap()
+}
+
+fn run_with_report_and_chrome(path: &Path, chrome: &Path) -> Output {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_rssongithub"));
+    command
+        .current_dir(path)
+        .args(["run", "--report", "run.json", "--chrome-path"]);
+    command.arg(chrome);
+    command.output().unwrap()
 }
 
 fn collect(path: &Path) -> Output {
@@ -1579,6 +1798,41 @@ fn serve(mut stream: TcpStream) -> std::io::Result<()> {
         Some("/browser") => ("200 OK", BROWSER_PAGE.to_owned()),
         Some("/browser-page-two") => ("200 OK", BROWSER_MORE.to_owned()),
         Some("/browser-story") => ("200 OK", BROWSER_STORY.to_owned()),
+        Some("/feed.xml") => ("200 OK", FEED.to_owned()),
+        Some("/atom.xml") => ("200 OK", ATOM_FEED.to_owned()),
+        Some("/limit-page-one" | "/browser-limit-page-one") => (
+            "200 OK",
+            LIMIT_PAGE
+                .replace("{number}", "1")
+                .replace("{date}", "2025-04-03")
+                .replace("{next}", r#"<a rel="next" href="/limit-page-two">Next</a>"#),
+        ),
+        Some("/limit-page-two" | "/browser-limit-page-two") => (
+            "200 OK",
+            LIMIT_PAGE
+                .replace("{number}", "2")
+                .replace("{date}", "2025-04-02")
+                .replace(
+                    "{next}",
+                    r#"<a rel="next" href="/limit-page-three">Next</a>"#,
+                ),
+        ),
+        Some("/limit-page-three" | "/browser-limit-page-three") => (
+            "200 OK",
+            LIMIT_PAGE
+                .replace("{number}", "3")
+                .replace("{date}", "2025-04-01")
+                .replace("{next}", ""),
+        ),
+        Some("/recent-boundary") => {
+            let timezone = chrono_tz::Asia::Shanghai;
+            let today = chrono::Utc::now().with_timezone(&timezone).date_naive();
+            let old = today - chrono::Duration::days(3);
+            let body = format!(
+                r#"<article><a href="/recent">Recent</a><time>{today}</time></article><article><a href="/old">Old</a><time>{old}</time></article>"#
+            );
+            ("200 OK", body)
+        }
         _ => ("503 Service Unavailable", String::new()),
     };
     write!(

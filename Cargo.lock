@@ -1637,6 +1637,7 @@ version = "0.1.0"
 dependencies = [
  "ammonia",
  "anyhow",
+ "atom_syndication",
  "chromiumoxide",
  "chrono",
  "chrono-tz",

@@ -1,6 +1,7 @@
 use std::{cmp::Reverse, collections::HashSet};
 
 use anyhow::{Context, Result};
+use chrono::{Duration, Utc};
 use chrono_tz::Tz;
 use serde::Serialize;
 
@@ -39,9 +40,22 @@ pub async fn collect_source(
     let mut visited_pages = HashSet::new();
     let mut seen_articles = HashSet::new();
 
+    let pagination = source.pagination.as_ref();
+    let max_items = pagination
+        .and_then(|rule| rule.max_items)
+        .map(|limit| limit.get());
+    let recent_days = pagination.and_then(|rule| rule.recent_days);
+    let recent_cutoff = recent_days
+        .and_then(|days| Utc::now().checked_sub_signed(Duration::days(days.get() as i64)));
+
     for page in 1..=max_pages {
         visited_pages.insert(url.clone());
-        let listing = match fetcher.listing(&url, source, timezone).await {
+        let listing_result = if source.mode == crate::config::Mode::Rss {
+            fetcher.feed(&url, source, timezone).await
+        } else {
+            fetcher.listing(&url, source, timezone).await
+        };
+        let listing = match listing_result {
             Ok(listing) => listing,
             Err(error) if page == 1 => return Err(error).context("fetch first list page"),
             Err(error) => {
@@ -50,15 +64,33 @@ pub async fn collect_source(
             }
         };
         collected.stats.pages_fetched += 1;
+        let mut reached_recent_boundary = false;
         for entry in listing.articles {
+            let is_old = recent_cutoff.is_some_and(|cutoff| {
+                !entry.date_failed
+                    && entry
+                        .article
+                        .published
+                        .is_some_and(|published| published < cutoff)
+            });
+            if is_old {
+                reached_recent_boundary = true;
+                continue;
+            }
             if seen_articles.insert(entry.article.url.clone()) {
                 collected.stats.date_failures += usize::from(entry.date_failed);
                 collected.articles.push(entry.article);
             }
         }
 
-        if page == max_pages {
+        let reached_item_limit = recent_cutoff.is_none()
+            && max_items.is_some_and(|limit| collected.articles.len() >= limit);
+        if page == max_pages || reached_item_limit || reached_recent_boundary {
             break;
+        }
+        let delay_seconds = pagination.map_or(0, |rule| rule.delay_seconds);
+        if delay_seconds != 0 {
+            tokio::time::sleep(std::time::Duration::from_secs(delay_seconds)).await;
         }
         match listing.next {
             Ok(Some(next)) if !visited_pages.contains(&next) => url = next,

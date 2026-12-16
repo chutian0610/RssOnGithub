@@ -29,7 +29,8 @@ pub struct Source {
     #[serde(default = "default_timeout")]
     pub timeout_seconds: NonZeroU64,
     pub wait_for: Option<Css>,
-    pub selectors: Selectors,
+    #[serde(default)]
+    pub selectors: Option<Selectors>,
     pub pagination: Option<Pagination>,
     pub detail: Option<Detail>,
 }
@@ -40,6 +41,12 @@ pub struct Pagination {
     pub next: Css,
     #[serde(default = "one_page")]
     pub max_pages: NonZeroUsize,
+    #[serde(default)]
+    pub max_items: Option<NonZeroUsize>,
+    #[serde(default)]
+    pub recent_days: Option<NonZeroU64>,
+    #[serde(default = "default_delay_seconds")]
+    pub delay_seconds: u64,
 }
 
 #[derive(Deserialize)]
@@ -52,12 +59,13 @@ pub struct Detail {
     pub max_per_run: NonZeroUsize,
 }
 
-#[derive(Clone, Copy, Default, Deserialize, Serialize)]
+#[derive(Clone, Copy, Default, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Mode {
     #[default]
     Http,
     Browser,
+    Rss,
 }
 
 #[derive(Deserialize)]
@@ -138,11 +146,46 @@ impl Config {
                 "source {} needs a title",
                 source.id
             );
-            ensure!(
-                source.selectors.date_pattern.is_none() || source.selectors.date.is_some(),
-                "source {} needs a date selector for date_pattern",
-                source.id
-            );
+            match source.mode {
+                Mode::Rss => {
+                    ensure!(
+                        source.selectors.is_none(),
+                        "rss source {} must not define selectors",
+                        source.id
+                    );
+                    ensure!(
+                        source.pagination.is_none(),
+                        "rss source {} must not define pagination",
+                        source.id
+                    );
+                    ensure!(
+                        source.detail.is_none(),
+                        "rss source {} gets its body from the feed and must not define detail",
+                        source.id
+                    );
+                }
+                Mode::Http | Mode::Browser => {
+                    let selectors = source.selectors.as_ref().with_context(|| {
+                        format!(
+                            "{} source {} needs selectors",
+                            source.mode.name(),
+                            source.id
+                        )
+                    })?;
+                    ensure!(
+                        selectors.date_pattern.is_none() || selectors.date.is_some(),
+                        "source {} needs a date selector for date_pattern",
+                        source.id
+                    );
+                    if let Some(pagination) = &source.pagination {
+                        ensure!(
+                            pagination.recent_days.is_none() || selectors.date.is_some(),
+                            "source {} needs a date selector for pagination.recent_days",
+                            source.id
+                        );
+                    }
+                }
+            }
         }
         Ok(config)
     }
@@ -163,6 +206,20 @@ fn default_timezone() -> Tz {
 
 fn one_page() -> NonZeroUsize {
     NonZeroUsize::MIN
+}
+
+fn default_delay_seconds() -> u64 {
+    1
+}
+
+impl Mode {
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Self::Http => "http",
+            Self::Browser => "browser",
+            Self::Rss => "rss",
+        }
+    }
 }
 
 fn default_detail_limit() -> NonZeroUsize {

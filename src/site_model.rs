@@ -102,7 +102,7 @@ impl SiteModel {
                 id: source.id.clone(),
                 title: source.title.clone(),
                 url: source.url.to_string(),
-                content_enabled: source.detail.is_some(),
+                content_enabled: source.mode == crate::config::Mode::Rss || source.detail.is_some(),
             })
             .collect::<Vec<_>>();
 

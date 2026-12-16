@@ -42,10 +42,12 @@ cargo build --locked --release
 ```
 
 - `http` 是默认模式，直接读取 HTML。`browser` 需要系统安装 Chrome 或 Chromium，CLI 也接受 `--chrome-path`。
+- `rss` 直接读取站点已有的 RSS 或 Atom feed。feed 条目的 `content:encoded` 会清理为正文；只有 `description` 时，清理后的描述同时作为摘要和正文。这个模式不配置 `selectors`、`pagination` 或 `detail`。
 - 浏览器模式会等待至少一个条目出现标题和链接，再提取列表。站点提供明确的加载完成标记时，可以用可选的 `wait_for` 等待该元素。
 - `title`、`link` 等选择器以每个 `item` 为范围。`date` 和 `summary` 可以省略。日期优先读取 `datetime` 属性，支持 RFC 3339、RFC 2822 和 `YYYY-MM-DD`。
 - `selectors.date_pattern` 可从混合文字中提取日期。正则需包含一个捕获组，例如 `'(\d{4}-\d{2}-\d{2})$'`。配置了日期但解析失败时保留条目，沿用已记录的发布日期，缺失时按首次发现日期归档。
 - `pagination.next` 在整个列表页匹配下一页的链接。`max_pages` 包含首页，默认为 1。后续页抓取失败时，保留此前抓到的条目。
+- `pagination.max_items` 和 `recent_days` 控制翻页深度。没有日期窗口时，唯一条目达到上限后停止；配置日期窗口时，即使条目数先超过上限，也会翻到窗口边界为止，保证最近 N 天完整。两者都在完整解析一个列表页后判断，因此最多会多保留当前页的有效条目。`recent_days` 需要配置日期选择器。`delay_seconds` 控制相邻列表页之间的等待，默认 1 秒，可设为 0 关闭。
 - 配置了 `detail.content` 才请求详情页，每个来源每轮默认最多补抓 10 篇。优先补抓发布日期较新的条目，已有正文直接复用。`detail.exclude` 可排除正文容器里的导航等元素。RSS 和条目页共用清理后的正文。
 - `timeout_seconds` 是单个页面的超时。浏览器模式下，详情页会等待 `detail.content` 出现内容。
 

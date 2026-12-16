@@ -1,5 +1,5 @@
 use ammonia::{Builder, UrlRelative};
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result, bail, ensure};
 use chrono::{DateTime, NaiveDate, TimeZone, Utc};
 use chrono_tz::Tz;
 use scraper::{ElementRef, Html};
@@ -30,7 +30,7 @@ pub struct Listing {
 
 pub fn listing(html: &str, base: &Url, source: &Source, timezone: Tz) -> Listing {
     let document = Html::parse_document(html);
-    let selectors = &source.selectors;
+    let selectors = source.selectors.as_ref().expect("HTML source selectors");
     let now = Utc::now();
     let mut articles = Vec::new();
 
@@ -106,12 +106,20 @@ pub fn content(html: &str, base: Url, detail: &Detail) -> Result<String> {
         .get(body_id)
         .and_then(ElementRef::wrap)
         .context("article body is missing")?;
+    sanitize_html(&body.inner_html(), base)
+}
+
+pub(crate) fn sanitize_html(html: &str, base: Url) -> Result<String> {
     let content = Builder::default()
         .url_relative(UrlRelative::RewriteWithBase(base))
-        .clean(&xml_text(&body.inner_html()))
+        .clean(&xml_text(html))
         .to_string();
     ensure!(!content.trim().is_empty(), "article content is empty");
     Ok(content)
+}
+
+pub(crate) fn html_text(html: &str) -> String {
+    element_text(Html::parse_fragment(html).root_element())
 }
 
 fn article_url(base: &Url, href: &str) -> Option<Url> {
@@ -163,17 +171,23 @@ pub fn xml_text(text: &str) -> String {
     )).collect()
 }
 
-fn parse_date(value: &str, timezone: Tz) -> Result<DateTime<Utc>> {
+pub(crate) fn parse_date(value: &str, timezone: Tz) -> Result<DateTime<Utc>> {
     if let Ok(date) =
         DateTime::parse_from_rfc3339(value).or_else(|_| DateTime::parse_from_rfc2822(value))
     {
         return Ok(date.to_utc());
     }
-    let date = NaiveDate::parse_from_str(value, "%Y-%m-%d")
-        .with_context(|| format!("unsupported publication date {value:?}"))?;
-    timezone
-        .from_local_datetime(&date.and_time(chrono::NaiveTime::MIN))
-        .single()
-        .map(|day| day.to_utc())
-        .with_context(|| format!("ambiguous or invalid midnight for {value:?} in {timezone}"))
+    let formats = ["%Y-%m-%d", "%B %d, %Y", "%b %d, %Y"];
+    for format in formats {
+        if let Ok(date) = NaiveDate::parse_from_str(value, format) {
+            return timezone
+                .from_local_datetime(&date.and_time(chrono::NaiveTime::MIN))
+                .single()
+                .map(|day| day.to_utc())
+                .with_context(|| {
+                    format!("ambiguous or invalid midnight for {value:?} in {timezone}")
+                });
+        }
+    }
+    bail!("unsupported publication date {value:?}")
 }

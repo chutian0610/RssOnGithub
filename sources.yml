@@ -1,5 +1,10 @@
 timezone: Asia/Shanghai
 sources:
+  - id: querifylabs
+    title: Querify Labs
+    url: https://www.querifylabs.com/blog/rss.xml
+    mode: rss
+    timeout_seconds: 30
   - id: plantegg
     title: plantegg
     url: https://plantegg.github.io/archives/
@@ -33,3 +38,24 @@ sources:
       date: .post-meta
       date_pattern: '(\d{4}-\d{2}-\d{2})$'
       summary: .post-content-preview
+  - id: uber-engineering
+    title: Uber Engineering
+    url: https://www.uber.com/us/en/blog/engineering/
+    mode: browser
+    timeout_seconds: 45
+    wait_for: '[data-testid="newsroom-article-feed-card"]'
+    pagination:
+      next: 'a[aria-label*="next page"][href]'
+      max_pages: 4
+      max_items: 10
+      recent_days: 30
+      delay_seconds: 2
+    detail:
+      content: '[data-block-id="LongFormContent"]'
+      max_per_run: 3
+    selectors:
+      item: '[data-testid="newsroom-article-feed-card"]'
+      title: 'a[href*="/blog/"]:not([aria-hidden="true"])'
+      link: 'a[href*="/blog/"]:not([aria-hidden="true"])'
+      date: 'div:has(> a[href*="/blog/"]) + div'
+      date_pattern: '([A-Z][a-z]+ \d{1,2}, \d{4})$'
