@@ -1,0 +1,30 @@
+tests/cli.rs
+  s_d9d8e12c7ad680::t_f677ae0e5143f5 799-800
+  s_d9d8e12c7ad680::t_69fa60928096b4 807-811
+renderer/rich/src/layouts/Site.astro
+  s_d9d8e12c7ad680::t_556b1511657a3a 43-53
+renderer/rich/src/styles/global.css
+  s_d9d8e12c7ad680::t_556b1511657a3a 49-51,54,57-62,65-66,71-74,692-700
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "64e0f6e7d1028b9454c164e02e944cf3645c4019",
+  "prompts": {},
+  "sessions": {
+    "s_d9d8e12c7ad680": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26411-cf16-7de3-b8e0-7cd06208ad7f",
+        "model": "zcode/GLM-5.3-Flash"
+      },
+      "human_author": "victorchu <victorchu0610@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_556b1511657a3a": 132,
+    "t_69fa60928096b4": 132,
+    "t_af5272fde1631f": 133,
+    "t_f677ae0e5143f5": 133
+  }
+}
