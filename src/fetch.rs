@@ -1,4 +1,5 @@
-use std::{path::PathBuf, time::Duration};
+use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use anyhow::{Context, Result, bail, ensure};
 use chromiumoxide::{Browser, BrowserConfig, Page};
@@ -19,6 +20,9 @@ pub struct Fetcher {
     browser: Option<BrowserSession>,
     chrome_path: Option<PathBuf>,
 }
+
+const BROWSER_LAUNCH_ATTEMPTS: usize = 3;
+const BROWSER_LAUNCH_RETRY_DELAY: Duration = Duration::from_millis(500);
 
 struct BrowserSession {
     browser: Browser,
@@ -155,21 +159,12 @@ impl Fetcher {
         timeout: Duration,
         ready: &str,
     ) -> Result<(String, Url)> {
-        let deadline = time::Instant::now() + timeout;
         if self.browser.is_none() {
-            let mut config = BrowserConfig::builder().launch_timeout(timeout);
-            if let Some(path) = &self.chrome_path {
-                config = config.chrome_executable(path);
-            }
-            let config = config.build().map_err(anyhow::Error::msg)?;
-            let (browser, mut handler) =
-                Browser::launch(config).await.context("launch Chromium")?;
-            let handler = tokio::spawn(async move {
-                while handler.next().await.is_some_and(|event| event.is_ok()) {}
-            });
-            self.browser = Some(BrowserSession { browser, handler });
+            self.browser =
+                Some(Fetcher::launch_browser(self.chrome_path.as_deref(), timeout).await?);
         }
 
+        let deadline = time::Instant::now() + timeout;
         let session = self.browser.as_ref().context("browser has not started")?;
         let page = time::timeout_at(deadline, session.browser.new_page("about:blank"))
             .await
@@ -177,6 +172,42 @@ impl Fetcher {
         let result = time::timeout_at(deadline, rendered_html(&page, url, ready)).await;
         let _ = time::timeout(Duration::from_secs(3), page.close()).await;
         result.with_context(|| format!("timed out waiting for content at {url}"))?
+    }
+
+    async fn launch_browser(
+        chrome_path: Option<&Path>,
+        timeout: Duration,
+    ) -> Result<BrowserSession> {
+        let mut last_error = None;
+        for attempt in 1..=BROWSER_LAUNCH_ATTEMPTS {
+            let mut config = BrowserConfig::builder()
+                .launch_timeout(timeout)
+                .arg("--disable-dev-shm-usage");
+            if let Some(path) = chrome_path {
+                config = config.chrome_executable(path);
+            }
+            let config = config.build().map_err(anyhow::Error::msg)?;
+
+            match Browser::launch(config).await {
+                Ok((browser, mut handler)) => {
+                    let handler = tokio::spawn(async move {
+                        while handler.next().await.is_some_and(|event| event.is_ok()) {}
+                    });
+                    return Ok(BrowserSession { browser, handler });
+                }
+                Err(error) => {
+                    last_error = Some(error);
+                    if attempt < BROWSER_LAUNCH_ATTEMPTS {
+                        time::sleep(BROWSER_LAUNCH_RETRY_DELAY).await;
+                    }
+                }
+            }
+        }
+
+        bail!(
+            "launch Chromium after {BROWSER_LAUNCH_ATTEMPTS} attempts: {}",
+            last_error.expect("at least one browser launch attempt")
+        );
     }
 
     fn atom_articles(
