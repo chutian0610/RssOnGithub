@@ -1,0 +1,73 @@
+src/state.rs
+  s_dcc5e1656b1ca8::t_c536ca847b182f 114-126
+docs/configuration.md
+  s_dcc5e1656b1ca8::t_b6fbb610734a28 64
+  s_dcc5e1656b1ca8::t_12d39e1bcbcafc 125
+  s_dcc5e1656b1ca8::t_5b12afdc5576aa 56-57
+  s_dcc5e1656b1ca8::t_0806503a8b80c0 127
+  s_dcc5e1656b1ca8::t_01722bd200e6be 99-100
+  s_dcc5e1656b1ca8::t_4781f316d28a6e 18-19
+  s_dcc5e1656b1ca8::t_9fc4299475020b 126
+src/main.rs
+  s_dcc5e1656b1ca8::t_8031fb4de482cf 332-333,335-337,348-356,361-367
+  s_dcc5e1656b1ca8::t_f3d80855b83099 334
+docs/adr/0012-limit-pagination-and-consume-feeds.md
+  s_dcc5e1656b1ca8::t_adfb170c6f80db 18
+  s_dcc5e1656b1ca8::t_e0349f7557c595 5,19
+.github/workflows/collect.yml
+  s_dcc5e1656b1ca8::t_a41765c7190dec 110-112
+docs/adr/0020-source-recent-windows-retain-history.md
+  s_dcc5e1656b1ca8::t_e0349f7557c595 1-17
+tests/cli.rs
+  s_dcc5e1656b1ca8::t_be0796d2b746f9 1645
+  s_dcc5e1656b1ca8::t_bbe1e4f69414ef 212
+  s_dcc5e1656b1ca8::t_ab7d91289c3d0c 203
+  s_dcc5e1656b1ca8::t_183b972760b4ca 193-198,200
+  s_dcc5e1656b1ca8::t_a5bb6bc21558c9 208-211
+  s_dcc5e1656b1ca8::t_33a78cf1e3ad91 160-170,172-178,180-192,199,201-202,204-206,213-219,1588-1601,1606-1607
+  s_dcc5e1656b1ca8::t_41356009157149 256,274,293,342,1633-1635
+  s_dcc5e1656b1ca8::t_ccbcd3198ec0a9 1624
+  s_dcc5e1656b1ca8::t_b8317f887a4ef2 1671,1699
+  s_dcc5e1656b1ca8::t_58beb2553e4224 171,179,207
+  s_dcc5e1656b1ca8::t_299ee2a1ccc769 1920
+  s_dcc5e1656b1ca8::t_4f36406a42cb05 292,341
+  s_dcc5e1656b1ca8::t_cbf960a9d4499f 1605,1919,1921-1922
+  s_dcc5e1656b1ca8::t_cf528cebe066e1 2016-2040
+  s_dcc5e1656b1ca8::t_6e7e9143b2e1de 1632
+  s_dcc5e1656b1ca8::t_6aad9997a0b8de 159
+  s_dcc5e1656b1ca8::t_3ce2cbbdb8e4d5 1602-1604
+  s_dcc5e1656b1ca8::t_42d838a8776ee1 1608
+src/collection.rs
+  s_dcc5e1656b1ca8::t_bc4c1ee58f35eb 30,47,76-78
+src/config.rs
+  s_dcc5e1656b1ca8::t_13c56ed6aa2ad0 1-6,9,37,164-182,216-219
+  s_dcc5e1656b1ca8::t_51f130b836e7cd 220-222
+GLOSSARY.md
+  s_dcc5e1656b1ca8::t_af85979b8a68c6 74-78
+sources.yml
+  s_dcc5e1656b1ca8::t_83c72f4b0398cd 8,16,32,54
+src/report.rs
+  s_dcc5e1656b1ca8::t_8b956ce86b7200 251
+  s_dcc5e1656b1ca8::t_11dac3a16c43f1 41,216,230,240
+docs/operations.md
+  s_dcc5e1656b1ca8::t_3e0b784a2a506f 24
+  s_dcc5e1656b1ca8::t_45e026ae8bbab4 14,26-28
+  s_dcc5e1656b1ca8::t_adfb170c6f80db 16-23,25
+  s_dcc5e1656b1ca8::t_f19a65e5c2c13f 15
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "f0a2c3a3835cfc4e21d7dc63c1437526e344458a",
+  "prompts": {},
+  "sessions": {
+    "s_dcc5e1656b1ca8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27e20-3f04-7b80-be7f-f82bee910a1d",
+        "model": "zcode/GLM-5.3-Flash"
+      },
+      "human_author": "victorchu <victorchu0610@outlook.com>"
+    }
+  }
+}
