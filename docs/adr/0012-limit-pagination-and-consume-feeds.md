@@ -2,7 +2,7 @@
 
 ## Status
 
-accepted; RSS detail behavior amended by ADR 0013
+accepted; RSS detail behavior amended by ADR 0013; recent-window placement and retention amended by ADR 0020
 
 ## Context
 
@@ -15,3 +15,5 @@ HTML 和 browser 来源的翻页支持 `max_items`、`recent_days` 和页间 `de
 ## Consequences
 
 翻页请求更可控，站点提供 feed 时采集更直接、请求更少。日期窗口保证完整覆盖最近 N 天，即使条目数超过 `max_items`；`max_pages` 仍是硬上限。如果列表页先出现超期文章，立即停止，不会为了凑满条目数继续翻页。
+
+日期窗口最初只约束本次列表页翻页，不是文章历史保留策略。该边界已由 ADR 0020 改为来源级保留窗口。

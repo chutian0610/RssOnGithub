@@ -15,7 +15,8 @@
 | `title` | 是 | 无 | 来源展示标题。 |
 | `url` | 是 | 无 | 列表页或 feed 的 HTTP(S) URL。 |
 | `mode` | 否 | `http` | 可选 `http`、`browser`、`rss`。 |
-| `timeout_seconds` | 否 | `30` | 单个页面或 feed 请求的超时秒数，必须大于 0。 |
+| `timeout_seconds` | 否 | `30` | 单个页面、feed 请求或 browser 启动尝试的超时秒数，必须大于 0。 |
+| `recent_days` | 否 | 无 | 来源保留窗口，同时限制抓取并删除文章历史中的过时条目。 |
 | `wait_for` | 否 | 无 | browser 模式的加载完成元素。 |
 | `selectors` | 视模式而定 | 无 | `http` 与 `browser` 必填；`rss` 禁止配置。 |
 | `pagination` | 否 | 无 | 只适用于 HTML 和 browser 列表；`rss` 禁止配置。 |
@@ -52,17 +53,19 @@ CLI 的 `--chrome-path` 指定 browser 模式使用的 Chrome 或 Chromium 可�
 
 `browser` 使用 Chrome 或 Chromium 抓取依赖 JavaScript 的列表页。CLI 会先等待至少一个条目出现标题和链接；源站有明确加载标记时，可额外配置 `wait_for`。
 
+Browser 会话启动最多尝试 3 次，每次启动使用 `timeout_seconds`；页面打开和渲染仍按 `timeout_seconds` 独立计时。启动重试只处理 Chromium 进程启动失败，不会重复提交已打开的页面请求。
+
 ```yaml
 - id: example-browser
   title: Example
   url: https://example.com/articles
   mode: browser
   timeout_seconds: 45
+  recent_days: 30
   wait_for: '#article-list[data-loaded="true"]'
   pagination:
     next: 'a[rel="next"][href]'
     max_pages: 2
-    recent_days: 30
     delay_seconds: 2
   detail:
     content: 'main .post-body'
@@ -93,6 +96,8 @@ CLI 的 `--chrome-path` 指定 browser 模式使用的 Chrome 或 Chromium 可�
 
 配置 `detail.content` 后，采集器继续从 feed 读取标题、链接、日期、摘要和 feed 正文，再访问详情页升级正文。`detail.mode` 默认 `http`，可设为 `browser`。
 
+RSS 和 Atom 也支持 `recent_days`。采集器会扫描整个 feed 并移除可靠发布日期早于窗口的条目；缺少或无法解析日期的条目保留，并按首次发现日期参与保留判断。
+
 ## 选择器
 
 `selectors` 只在 `http` 和 `browser` 模式使用：
@@ -115,10 +120,11 @@ CLI 的 `--chrome-path` 指定 browser 模式使用的 Chrome 或 Chromium 可�
 | `next` | 必填 | 在整个列表页选择下一页链接。 |
 | `max_pages` | `1` | 最多访问的列表页数，包含首页。 |
 | `max_items` | 无 | 未配置日期窗口时的唯一条目上限。 |
-| `recent_days` | 无 | 完整覆盖的日期窗口，遇到可靠日期早于窗口的文章停止，必须配置 `date`。 |
 | `delay_seconds` | `1` | 相邻列表页之间的等待秒数，可设为 0。 |
 
-配置 `recent_days` 时，它优先于 `max_items`：窗口内的有效条目全部保留，即使数量超过 `max_items`。列表页按顺序解析，遇到可靠日期早于 `recent_days` 的文章立即停止，不会为了凑满条目数继续翻页。`max_pages` 仍是硬上限。未配置日期窗口时，唯一条目达到 `max_items` 后停止。后续页失败时保留此前抓到的条目。
+来源级 `recent_days` 是抓取窗口和文章历史保留窗口。HTML 和 browser 列表按顺序解析，遇到可靠日期早于窗口的文章立即停止；RSS 扫描整个 feed 并只过滤过时条目。窗口内有效条目全部保留，即使数量超过 `max_items`。例如窗口内有 35 篇、`max_items: 20` 时，只要 `max_pages` 允许读到这 35 篇，就保留 35 篇。未配置窗口时，`max_items` 是唯一条目上限。`max_pages` 仍是硬上限，后续页失败时保留此前抓到的条目。
+
+同一轮中重复出现的原文链接只保留一次。日期异常条目不会触发 HTML/browser 窗口停止；已收录条目沿用历史日期，新条目按首次发现日期归档。每轮合并后，可靠日期早于 `recent_days` 的历史条目会被删除；缺失日期的记录按首次发现日期判断。下次渲染契约和站点都不会再包含这些过期条目。
 
 ## 正文补抓
 

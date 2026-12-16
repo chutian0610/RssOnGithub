@@ -1,6 +1,12 @@
-use std::{collections::HashSet, fs, num::NonZeroU64, num::NonZeroUsize, path::Path};
+use std::{
+    collections::HashSet,
+    fs,
+    num::{NonZeroU64, NonZeroUsize},
+    path::Path,
+};
 
 use anyhow::{Context, Result, ensure};
+use chrono::{DateTime, Duration, Utc};
 use chrono_tz::Tz;
 use regex::Regex;
 use scraper::Selector;
@@ -28,6 +34,7 @@ pub struct Source {
     pub mode: Mode,
     #[serde(default = "default_timeout")]
     pub timeout_seconds: NonZeroU64,
+    pub recent_days: Option<NonZeroU64>,
     pub wait_for: Option<Css>,
     #[serde(default)]
     pub selectors: Option<Selectors>,
@@ -43,8 +50,6 @@ pub struct Pagination {
     pub max_pages: NonZeroUsize,
     #[serde(default)]
     pub max_items: Option<NonZeroUsize>,
-    #[serde(default)]
-    pub recent_days: Option<NonZeroU64>,
     #[serde(default = "default_delay_seconds")]
     pub delay_seconds: u64,
 }
@@ -156,6 +161,25 @@ impl Config {
                 "source {} needs a title",
                 source.id
             );
+            if source.recent_days.is_some() {
+                match source.mode {
+                    Mode::Rss => {}
+                    Mode::Http | Mode::Browser => {
+                        let selectors = source.selectors.as_ref().with_context(|| {
+                            format!(
+                                "{} source {} needs selectors",
+                                source.mode.name(),
+                                source.id
+                            )
+                        })?;
+                        ensure!(
+                            selectors.date.is_some(),
+                            "source {} needs a date selector for recent_days",
+                            source.id
+                        );
+                    }
+                }
+            }
             match source.mode {
                 Mode::Rss => {
                     ensure!(
@@ -182,17 +206,17 @@ impl Config {
                         "source {} needs a date selector for date_pattern",
                         source.id
                     );
-                    if let Some(pagination) = &source.pagination {
-                        ensure!(
-                            pagination.recent_days.is_none() || selectors.date.is_some(),
-                            "source {} needs a date selector for pagination.recent_days",
-                            source.id
-                        );
-                    }
                 }
             }
         }
         Ok(config)
+    }
+}
+
+impl Source {
+    pub(crate) fn recent_cutoff(&self, now: DateTime<Utc>) -> Option<DateTime<Utc>> {
+        self.recent_days
+            .and_then(|days| now.checked_sub_signed(Duration::days(days.get() as i64)))
     }
 }
 

@@ -111,4 +111,17 @@ impl State {
 
         added
     }
+
+    pub(crate) fn retain_since(&mut self, source: &str, cutoff: DateTime<Utc>) -> usize {
+        let Some(records) = self.sources.get_mut(source) else {
+            return 0;
+        };
+        let before = records.len();
+        records.retain(|_, record| record.date() >= cutoff);
+        let removed = before - records.len();
+        if records.is_empty() {
+            self.sources.remove(source);
+        }
+        removed
+    }
 }

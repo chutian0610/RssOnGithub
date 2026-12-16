@@ -5,6 +5,7 @@ sources:
     url: https://www.querifylabs.com/blog/rss.xml
     mode: rss
     timeout_seconds: 30
+    recent_days: 30
     detail:
       content: '.rich.w-richtext'
       max_per_run: 10
@@ -12,6 +13,7 @@ sources:
     title: plantegg
     url: https://plantegg.github.io/archives/
     mode: http
+    recent_days: 30
     pagination:
       next: 'a[rel="next"][href]'
       max_pages: 2
@@ -27,6 +29,7 @@ sources:
     title: Kris 的博客
     url: https://kriszhang.com/
     mode: http
+    recent_days: 30
     pagination:
       next: '.pager .next a[href]'
       max_pages: 2
@@ -48,12 +51,12 @@ sources:
     url: https://www.uber.com/us/en/blog/engineering/
     mode: browser
     timeout_seconds: 45
+    recent_days: 30
     wait_for: '[data-testid="newsroom-article-feed-card"]'
     pagination:
       next: 'a[aria-label*="next page"][href]'
       max_pages: 4
       max_items: 20
-      recent_days: 30
       delay_seconds: 2
     detail:
       content: '[data-block-id="LongFormContent"]'

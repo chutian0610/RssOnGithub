@@ -107,9 +107,9 @@ jobs:
             (if .error then "", "<pre>\(.error | excerpt)</pre>" else empty end),
             (if (.sources | length) > 0 then
               "",
-              "| 来源 | 模式 | 结果 | 列表页 | 有效条目 | 新增 | 保留历史 | 日期异常 | 正文 (完成/待补/失败) | 耗时 (ms) |",
-              "| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
-              (.sources[] | "| \(.id) | \(.mode) | \(.status) | \(.pages_fetched) | \(.articles) | \(.new_articles) | \(.retained_articles) | \(.date_failures) | \(.details_fetched)/\(.details_pending)/\(.details_failed) | \(.elapsed_ms) |")
+              "| 来源 | 模式 | 结果 | 列表页 | 有效条目 | 新增 | 保留历史 | 过期删除 | 日期异常 | 正文 (完成/待补/失败) | 耗时 (ms) |",
+              "| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+              (.sources[] | "| \(.id) | \(.mode) | \(.status) | \(.pages_fetched) | \(.articles) | \(.new_articles) | \(.retained_articles) | \(.expired_articles) | \(.date_failures) | \(.details_fetched)/\(.details_pending)/\(.details_failed) | \(.elapsed_ms) |")
             else empty end),
             (if any(.sources[]; .error != null) then
               "",

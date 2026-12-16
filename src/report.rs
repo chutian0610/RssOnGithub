@@ -38,6 +38,7 @@ pub struct SourceReport {
     articles: usize,
     new_articles: usize,
     retained_articles: usize,
+    expired_articles: usize,
     #[serde(flatten)]
     stats: CollectionStats,
     error: Option<String>,
@@ -212,6 +213,7 @@ impl SourceReport {
         new_articles: usize,
         stats: CollectionStats,
         error: Option<String>,
+        expired_articles: usize,
     ) -> Self {
         Self {
             id: source.id.clone(),
@@ -225,6 +227,7 @@ impl SourceReport {
             articles,
             new_articles,
             retained_articles: 0,
+            expired_articles,
             stats,
             error,
         }
@@ -234,6 +237,7 @@ impl SourceReport {
         source: &Source,
         elapsed_ms: u128,
         retained_articles: usize,
+        expired_articles: usize,
         error: String,
     ) -> Self {
         Self {
@@ -244,6 +248,7 @@ impl SourceReport {
             articles: 0,
             new_articles: 0,
             retained_articles,
+            expired_articles,
             stats: CollectionStats::default(),
             error: Some(error),
         }

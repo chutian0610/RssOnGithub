@@ -157,6 +157,67 @@ fn collects_feed_items_and_content_directly_from_rss() {
 }
 
 #[test]
+fn expires_history_and_filters_rss_with_recent_window() {
+    let server = Server::start();
+    let temp = tempdir().unwrap();
+    configure_recent_rss(temp.path(), &server);
+    let now = chrono::Utc::now();
+    let expired_at = now - chrono::Duration::days(31);
+    std::fs::write(
+        temp.path().join("state.json"),
+        serde_json::json!({
+            "sources": {
+                "sample": {
+                    format!("{}/feed-story", server.url): {
+                        "title": "Feed story",
+                        "published": now,
+                        "first_seen": now,
+                        "summary": "<p>History summary</p>",
+                        "content": "<p>History body</p>",
+                        "content_fetched": true,
+                    },
+                    format!("{}/expired-story", server.url): {
+                        "title": "Expired story",
+                        "published": expired_at,
+                        "first_seen": expired_at,
+                        "summary": "<p>Expired summary</p>",
+                        "content_fetched": false,
+                    },
+                }
+            }
+        })
+        .to_string(),
+    )
+    .unwrap();
+
+    let collect_output = Command::new(env!("CARGO_BIN_EXE_rssongithub"))
+        .current_dir(temp.path())
+        .args(["collect", "--report", "collection.json"])
+        .output()
+        .unwrap();
+    expect_success(&collect_output);
+
+    let report = read_json(temp.path(), "collection.json");
+    assert_eq!(report["sources"][0]["articles"], 1);
+    assert_eq!(report["sources"][0]["new_articles"], 0);
+    assert_eq!(report["sources"][0]["expired_articles"], 1);
+    let state = read_json(temp.path(), "state.json");
+    let records = state["sources"]["sample"].as_object().unwrap();
+    assert_eq!(records.len(), 1);
+    assert!(records.contains_key(&format!("{}/feed-story", server.url)));
+    assert_eq!(
+        records[&format!("{}/feed-story", server.url)]["title"],
+        "Feed story"
+    );
+    expect_success(&render(temp.path(), "plain", None));
+    let model = read_json(temp.path(), "site-model.json");
+    assert_eq!(model["entries"].as_array().unwrap().len(), 1);
+    assert_eq!(read_feed(temp.path()).items().len(), 1);
+    let entry = read_entry_with_title(temp.path(), "sample", "Feed story");
+    assert!(entry.contains("<p>History body</p>"));
+}
+
+#[test]
 fn hydrates_stored_rss_summaries_from_detail_pages() {
     let server = Server::start();
     let temp = tempdir().unwrap();
@@ -192,6 +253,7 @@ fn stops_html_pagination_at_the_item_limit_without_a_date_window() {
         temp.path(),
         &server,
         "      max_items: 2\n      delay_seconds: 0\n",
+        None,
     );
     let started = std::time::Instant::now();
     expect_success(&run_with_report(temp.path()));
@@ -209,6 +271,7 @@ fn waits_between_html_pages_for_the_configured_delay() {
         temp.path(),
         &server,
         "      max_items: 10\n      delay_seconds: 1\n",
+        None,
     );
     let started = std::time::Instant::now();
     expect_success(&run_with_report(temp.path()));
@@ -226,7 +289,8 @@ fn completes_the_recent_window_even_when_it_exceeds_the_item_limit() {
     configure_html_limit(
         temp.path(),
         &server,
-        "      max_items: 2\n      recent_days: 36500\n      delay_seconds: 0\n",
+        "      max_items: 2\n      delay_seconds: 0\n",
+        Some(36_500),
     );
     expect_success(&run_with_report(temp.path()));
     assert_eq!(read_feed(temp.path()).items().len(), 3);
@@ -274,7 +338,8 @@ fn completes_the_recent_window_for_a_browser_source() {
     configure_html_limit(
         temp.path(),
         &server,
-        "      max_items: 2\n      recent_days: 36500\n      delay_seconds: 0\n",
+        "      max_items: 2\n      delay_seconds: 0\n",
+        Some(36_500),
     );
     let config = temp.path().join("sources.yml");
     let browser_config = std::fs::read_to_string(&config)
@@ -1520,6 +1585,27 @@ fn configure_rss(path: &Path, server: &Server) {
     .unwrap();
 }
 
+fn configure_recent_rss(path: &Path, server: &Server) {
+    std::fs::write(
+        path.join("sources.yml"),
+        format!(
+            r#"sources:
+  - id: sample
+    title: Sample
+    url: {base}/recent-rss-feed.xml
+    mode: rss
+    timeout_seconds: 10
+    recent_days: 30
+    detail:
+      content: .entry-body
+      max_per_run: 10
+"#,
+            base = server.url
+        ),
+    )
+    .unwrap();
+}
+
 fn configure_rss_summary(path: &Path, server: &Server, with_detail: bool) {
     let detail = if with_detail {
         "    detail:\n      content: .entry-body\n      max_per_run: 1\n"
@@ -1535,6 +1621,7 @@ fn configure_rss_summary(path: &Path, server: &Server, with_detail: bool) {
     url: {base}/rss-summary-feed.xml
     mode: rss
     timeout_seconds: 10
+    recent_days: 36500
 {detail}"#,
             base = server.url
         ),
@@ -1542,7 +1629,10 @@ fn configure_rss_summary(path: &Path, server: &Server, with_detail: bool) {
     .unwrap();
 }
 
-fn configure_html_limit(path: &Path, server: &Server, options: &str) {
+fn configure_html_limit(path: &Path, server: &Server, options: &str, recent_days: Option<u64>) {
+    let recent_days = recent_days
+        .map(|days| format!("    recent_days: {days}\n"))
+        .unwrap_or_default();
     std::fs::write(
         path.join("sources.yml"),
         format!(
@@ -1552,7 +1642,7 @@ fn configure_html_limit(path: &Path, server: &Server, options: &str) {
     url: {base}/limit-page-one
     mode: http
     timeout_seconds: 10
-    pagination:
+{recent_days}    pagination:
       next: 'a[rel="next"]'
       max_pages: 3
 {options}    selectors:
@@ -1578,10 +1668,10 @@ fn configure_recent_boundary(path: &Path, server: &Server) {
     url: {base}/recent-boundary
     mode: http
     timeout_seconds: 10
+    recent_days: 2
     pagination:
       next: 'a[rel="next"]'
       max_items: 10
-      recent_days: 2
       delay_seconds: 0
     selectors:
       item: article
@@ -1606,10 +1696,10 @@ fn configure_bounded_recent_window(path: &Path, server: &Server) {
     url: {base}/bounded-recent-page
     mode: http
     timeout_seconds: 10
+    recent_days: 36500
     pagination:
       next: 'a[rel="next"]'
       max_items: 2
-      recent_days: 36500
       delay_seconds: 0
     selectors:
       item: article
@@ -1826,7 +1916,10 @@ fn read_feed(path: &Path) -> Channel {
 }
 
 fn read_json(path: &Path, file: &str) -> serde_json::Value {
-    serde_json::from_slice(&std::fs::read(path.join(file)).unwrap()).unwrap()
+    serde_json::from_slice(
+        &std::fs::read(path.join(file)).unwrap_or_else(|error| panic!("read {file}: {error}")),
+    )
+    .unwrap()
 }
 
 fn read_entry_with_title(path: &Path, source: &str, title: &str) -> String {
@@ -1920,6 +2013,31 @@ fn serve(mut stream: TcpStream) -> std::io::Result<()> {
         Some("/feed.xml") => ("200 OK", FEED.to_owned()),
         Some("/atom.xml") => ("200 OK", ATOM_FEED.to_owned()),
         Some("/rss-summary-feed.xml") => ("200 OK", RSS_SUMMARY_FEED.to_owned()),
+        Some("/recent-rss-feed.xml") => {
+            let now = chrono::Utc::now();
+            let expired_at = now - chrono::Duration::days(31);
+            (
+                "200 OK",
+                format!(
+                    r#"<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Recent feed</title><link>/</link><description>Test feed</description>
+    <item>
+      <title>Feed story</title><link>/feed-story</link>
+      <pubDate>{}</pubDate>
+    </item>
+    <item>
+      <title>Expired feed story</title><link>/expired-story</link>
+      <pubDate>{}</pubDate>
+    </item>
+  </channel>
+</rss>"#,
+                    now.to_rfc2822(),
+                    expired_at.to_rfc2822(),
+                ),
+            )
+        }
         Some("/rss-summary-story-one") => ("200 OK", RSS_DETAIL_PAGE.replace("{number}", "one")),
         Some("/rss-summary-story-two") => ("200 OK", RSS_DETAIL_PAGE.replace("{number}", "two")),
         Some("/limit-page-one" | "/browser-limit-page-one") => (

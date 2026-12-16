@@ -1,7 +1,6 @@
 use std::{cmp::Reverse, collections::HashSet};
 
 use anyhow::{Context, Result};
-use chrono::{Duration, Utc};
 use chrono_tz::Tz;
 use serde::Serialize;
 
@@ -28,6 +27,7 @@ pub async fn collect_source(
     fetcher: &mut Fetcher,
     source: &Source,
     timezone: Tz,
+    now: chrono::DateTime<chrono::Utc>,
     state: &State,
 ) -> Result<Collection> {
     let mut collected = Collection::default();
@@ -44,9 +44,7 @@ pub async fn collect_source(
     let max_items = pagination
         .and_then(|rule| rule.max_items)
         .map(|limit| limit.get());
-    let recent_days = pagination.and_then(|rule| rule.recent_days);
-    let recent_cutoff = recent_days
-        .and_then(|days| Utc::now().checked_sub_signed(Duration::days(days.get() as i64)));
+    let recent_cutoff = source.recent_cutoff(now);
 
     for page in 1..=max_pages {
         visited_pages.insert(url.clone());
@@ -75,6 +73,9 @@ pub async fn collect_source(
                         .is_some_and(|published| published < cutoff)
             });
             if is_old {
+                if source.mode == crate::config::Mode::Rss {
+                    continue;
+                }
                 reached_recent_boundary = true;
                 break;
             }

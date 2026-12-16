@@ -329,7 +329,12 @@ async fn collect_configured_sources(
 ) {
     for source in &config.sources {
         let start = Instant::now();
-        let result = collection::collect_source(fetcher, source, config.timezone, state).await;
+        let now = Utc::now();
+        let retention_cutoff = source.recent_cutoff(now);
+        let result = collection::collect_source(fetcher, source, config.timezone, now, state).await;
+        let expired_articles = retention_cutoff
+            .map(|cutoff| state.retain_since(&source.id, cutoff))
+            .unwrap_or_default();
         let elapsed = start.elapsed().as_millis();
         let source_report = match result {
             Ok(collected) => {
@@ -340,12 +345,26 @@ async fn collect_configured_sources(
                 if let Some(error) = &error {
                     eprintln!("{}: partial success: {error}", source.id);
                 }
-                SourceReport::collected(source, elapsed, count, added, collected.stats, error)
+                SourceReport::collected(
+                    source,
+                    elapsed,
+                    count,
+                    added,
+                    collected.stats,
+                    error,
+                    expired_articles,
+                )
             }
             Err(error) => {
                 let message = format!("{error:#}");
                 eprintln!("{}: fetch failed after {elapsed} ms: {message}", source.id);
-                SourceReport::failure(source, elapsed, state.article_count(&source.id), message)
+                SourceReport::failure(
+                    source,
+                    elapsed,
+                    state.article_count(&source.id),
+                    expired_articles,
+                    message,
+                )
             }
         };
         reports.push(source_report);
