@@ -52,6 +52,8 @@ pub struct Pagination {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Detail {
+    #[serde(default)]
+    pub mode: Option<FetchMode>,
     pub content: Css,
     #[serde(default)]
     pub exclude: Vec<Css>,
@@ -66,6 +68,14 @@ pub enum Mode {
     Http,
     Browser,
     Rss,
+}
+
+#[derive(Clone, Copy, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum FetchMode {
+    #[default]
+    Http,
+    Browser,
 }
 
 #[derive(Deserialize)]
@@ -156,11 +166,6 @@ impl Config {
                     ensure!(
                         source.pagination.is_none(),
                         "rss source {} must not define pagination",
-                        source.id
-                    );
-                    ensure!(
-                        source.detail.is_none(),
-                        "rss source {} gets its body from the feed and must not define detail",
                         source.id
                     );
                 }

@@ -2,7 +2,7 @@
 
 ## Status
 
-accepted
+accepted; RSS detail behavior amended by ADR 0013
 
 ## Context
 
@@ -10,7 +10,7 @@ HTML 列表可能无限翻页，而浏览器抓取也会放大站点压力。RSS
 
 ## Decision
 
-HTML 和 browser 来源的翻页支持 `max_items`、`recent_days` 和页间 `delay_seconds`。没有日期窗口时达到条目上限即停止；配置日期窗口时，继续翻到窗口边界为止，保证最近 N 天完整。判断发生在完整解析一个列表页之后，不会截断单个页面。RSS 模式直接读取 feed，不配置选择器、翻页或详情抓取。
+HTML 和 browser 来源的翻页支持 `max_items`、`recent_days` 和页间 `delay_seconds`。没有日期窗口时达到条目上限即停止；配置日期窗口时，继续翻到窗口边界为止，保证最近 N 天完整。判断发生在完整解析一个列表页之后，不会截断单个页面。RSS 模式直接读取 feed，不配置选择器或翻页；详情补抓行为由 ADR 0013 修订。
 
 ## Consequences
 

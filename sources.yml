@@ -5,6 +5,9 @@ sources:
     url: https://www.querifylabs.com/blog/rss.xml
     mode: rss
     timeout_seconds: 30
+    detail:
+      content: '.rich.w-richtext'
+      max_per_run: 10
   - id: plantegg
     title: plantegg
     url: https://plantegg.github.io/archives/
@@ -12,6 +15,7 @@ sources:
     pagination:
       next: 'a[rel="next"][href]'
       max_pages: 2
+      max_items: 20
     detail:
       content: '.post-body[itemprop="articleBody"]'
     selectors:
@@ -26,6 +30,7 @@ sources:
     pagination:
       next: '.pager .next a[href]'
       max_pages: 2
+      max_items: 20
     detail:
       content: 'article .post-container'
       exclude:
@@ -47,7 +52,7 @@ sources:
     pagination:
       next: 'a[aria-label*="next page"][href]'
       max_pages: 4
-      max_items: 10
+      max_items: 20
       recent_days: 30
       delay_seconds: 2
     detail:

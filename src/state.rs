@@ -24,6 +24,8 @@ pub(crate) struct Record {
     pub(crate) summary: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) content: Option<String>,
+    #[serde(default)]
+    pub(crate) content_fetched: bool,
 }
 
 impl Record {
@@ -59,10 +61,19 @@ impl State {
         self.sources.get(source)
     }
 
-    pub fn has_content(&self, source: &str, url: &str) -> bool {
-        self.records(source)
-            .and_then(|records| records.get(url))
-            .is_some_and(|record| record.content.is_some())
+    pub(crate) fn has_fetchable_content(
+        &self,
+        source: &str,
+        url: &str,
+        require_fetched_content: bool,
+    ) -> bool {
+        let Some(record) = self.records(source).and_then(|records| records.get(url)) else {
+            return false;
+        };
+        if !require_fetched_content {
+            return record.content.is_some();
+        }
+        record.content.is_some() && record.content_fetched
     }
 
     pub fn published_date(&self, source: &str, url: &str) -> Option<DateTime<Utc>> {
@@ -80,7 +91,9 @@ impl State {
                     record.title = article.title;
                     record.published = article.published.or(record.published);
                     record.summary = article.summary.or(record.summary.take());
+                    let content_fetched = article.content_fetched;
                     record.content = article.content.or(record.content.take());
+                    record.content_fetched = record.content_fetched || content_fetched;
                 }
                 Entry::Vacant(entry) => {
                     entry.insert(Record {
@@ -89,6 +102,7 @@ impl State {
                         first_seen: now,
                         summary: article.summary,
                         content: article.content,
+                        content_fetched: article.content_fetched,
                     });
                     added += 1;
                 }

@@ -132,10 +132,13 @@ async fn fill_details(
     let Some(detail) = &source.detail else {
         return;
     };
+    let require_fetched_content = source.mode == crate::config::Mode::Rss;
     let mut missing = collected
         .articles
         .iter_mut()
-        .filter(|article| !state.has_content(&source.id, &article.url))
+        .filter(|article| {
+            !state.has_fetchable_content(&source.id, &article.url, require_fetched_content)
+        })
         .collect::<Vec<_>>();
     missing.sort_by_key(|article| {
         Reverse(
@@ -151,6 +154,7 @@ async fn fill_details(
         match fetcher.content(&article.url, source, detail).await {
             Ok(content) => {
                 article.content = Some(content);
+                article.content_fetched = true;
                 collected.stats.details_fetched += 1;
             }
             Err(error) => {

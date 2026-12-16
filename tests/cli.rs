@@ -44,7 +44,25 @@ const ATOM_FEED: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
     <content type="html">&lt;p&gt;Atom body&lt;/p&gt;</content>
   </entry>
 </feed>"#;
+const RSS_SUMMARY_FEED: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Summary feed</title><link>/</link><description>Test feed</description>
+    <item>
+      <title>Summary story one</title><link>/rss-summary-story-one</link>
+      <pubDate>Mon, 03 Feb 2025 01:00:00 +0800</pubDate>
+      <description><![CDATA[<p>Summary one</p>]]></description>
+    </item>
+    <item>
+      <title>Summary story two</title><link>/rss-summary-story-two</link>
+      <pubDate>Sun, 02 Feb 2025 01:00:00 +0800</pubDate>
+      <description><![CDATA[<p>Summary two</p>]]></description>
+    </item>
+  </channel>
+</rss>"#;
 const LIMIT_PAGE: &str = r#"<article><a href="/limit-story-{number}">Limited {number}</a><time>{date}</time></article>{next}"#;
+const RSS_DETAIL_PAGE: &str =
+    r#"<html><body><div class="entry-body"><p>RSS full story {number}</p></div></body></html>"#;
 
 fn dated_first_page() -> String {
     FIRST_PAGE.replace("/page-two", "/dated-page-two")
@@ -136,6 +154,34 @@ fn collects_feed_items_and_content_directly_from_rss() {
     assert_eq!(atom_feed.items().len(), 1);
     assert_eq!(atom_feed.items()[0].title(), Some("Atom story"));
     assert_eq!(atom_feed.items()[0].content(), Some("<p>Atom body</p>"));
+}
+
+#[test]
+fn hydrates_stored_rss_summaries_from_detail_pages() {
+    let server = Server::start();
+    let temp = tempdir().unwrap();
+    configure_rss_summary(temp.path(), &server, false);
+    expect_success(&run_with_report(temp.path()));
+    let feed = read_feed(temp.path());
+    assert_eq!(feed.items().len(), 2);
+    assert_eq!(feed.items()[0].description(), Some("<p>Summary one</p>"));
+    let report = read_report(temp.path());
+    assert_eq!(report["sources"][0]["details_fetched"], 0);
+
+    configure_rss_summary(temp.path(), &server, true);
+    expect_success(&run_with_report(temp.path()));
+    let report = read_report(temp.path());
+    assert_eq!(report["sources"][0]["details_fetched"], 1);
+    assert_eq!(report["sources"][0]["details_pending"], 1);
+    let entry = read_entry_with_title(temp.path(), "sample", "Summary story one");
+    assert!(entry.contains("<p>RSS full story one</p>"));
+
+    expect_success(&run_with_report(temp.path()));
+    let report = read_report(temp.path());
+    assert_eq!(report["sources"][0]["details_fetched"], 1);
+    assert_eq!(report["sources"][0]["details_pending"], 0);
+    let entry = read_entry_with_title(temp.path(), "sample", "Summary story two");
+    assert!(entry.contains("<p>RSS full story two</p>"));
 }
 
 #[test]
@@ -1451,6 +1497,28 @@ fn configure_rss(path: &Path, server: &Server) {
     .unwrap();
 }
 
+fn configure_rss_summary(path: &Path, server: &Server, with_detail: bool) {
+    let detail = if with_detail {
+        "    detail:\n      content: .entry-body\n      max_per_run: 1\n"
+    } else {
+        ""
+    };
+    std::fs::write(
+        path.join("sources.yml"),
+        format!(
+            r#"sources:
+  - id: sample
+    title: Sample
+    url: {base}/rss-summary-feed.xml
+    mode: rss
+    timeout_seconds: 10
+{detail}"#,
+            base = server.url
+        ),
+    )
+    .unwrap();
+}
+
 fn configure_html_limit(path: &Path, server: &Server, options: &str) {
     std::fs::write(
         path.join("sources.yml"),
@@ -1800,6 +1868,9 @@ fn serve(mut stream: TcpStream) -> std::io::Result<()> {
         Some("/browser-story") => ("200 OK", BROWSER_STORY.to_owned()),
         Some("/feed.xml") => ("200 OK", FEED.to_owned()),
         Some("/atom.xml") => ("200 OK", ATOM_FEED.to_owned()),
+        Some("/rss-summary-feed.xml") => ("200 OK", RSS_SUMMARY_FEED.to_owned()),
+        Some("/rss-summary-story-one") => ("200 OK", RSS_DETAIL_PAGE.replace("{number}", "one")),
+        Some("/rss-summary-story-two") => ("200 OK", RSS_DETAIL_PAGE.replace("{number}", "two")),
         Some("/limit-page-one" | "/browser-limit-page-one") => (
             "200 OK",
             LIMIT_PAGE

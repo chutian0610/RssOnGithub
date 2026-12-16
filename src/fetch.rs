@@ -9,7 +9,7 @@ use tokio::{task::JoinHandle, time};
 use url::Url;
 
 use crate::{
-    config::{Detail, Mode, Source},
+    config::{Detail, FetchMode, Mode, Source},
     extract::{self, Listing},
 };
 use rss::Channel;
@@ -96,7 +96,18 @@ impl Fetcher {
                 json!(detail.content.text)
             )
         };
-        let (html, base) = self.html(&url, source, ready).await?;
+        let fetch_mode = detail.mode.unwrap_or(match source.mode {
+            Mode::Browser => FetchMode::Browser,
+            _ => FetchMode::Http,
+        });
+        let (html, base) = self
+            .html_with_mode(
+                &url,
+                Duration::from_secs(source.timeout_seconds.get()),
+                fetch_mode,
+                ready,
+            )
+            .await?;
         extract::content(&html, base, detail)
     }
 
@@ -107,8 +118,23 @@ impl Fetcher {
         ready: impl FnOnce() -> String,
     ) -> Result<(String, Url)> {
         let timeout = Duration::from_secs(source.timeout_seconds.get());
-        match source.mode {
-            Mode::Http => {
+        let fetch_mode = match source.mode {
+            Mode::Http => FetchMode::Http,
+            Mode::Browser => FetchMode::Browser,
+            Mode::Rss => bail!("RSS sources do not fetch HTML listings"),
+        };
+        self.html_with_mode(url, timeout, fetch_mode, ready).await
+    }
+
+    async fn html_with_mode(
+        &mut self,
+        url: &Url,
+        timeout: Duration,
+        fetch_mode: FetchMode,
+        ready: impl FnOnce() -> String,
+    ) -> Result<(String, Url)> {
+        match fetch_mode {
+            FetchMode::Http => {
                 let response = self
                     .http
                     .get(url.clone())
@@ -119,8 +145,7 @@ impl Fetcher {
                 let base = response.url().clone();
                 Ok((response.text().await?, base))
             }
-            Mode::Browser => self.fetch_browser(url, timeout, &ready()).await,
-            Mode::Rss => bail!("RSS sources do not fetch HTML content"),
+            FetchMode::Browser => self.fetch_browser(url, timeout, &ready()).await,
         }
     }
 
@@ -188,7 +213,7 @@ impl Fetcher {
                 .summary()
                 .map(|summary| summary.value.as_str())
                 .map(extract::html_text);
-            let content = entry
+            let feed_content = entry
                 .content()
                 .filter(|content| {
                     content.content_type().is_none_or(|content_type| {
@@ -198,6 +223,8 @@ impl Fetcher {
                 .and_then(|content| content.value())
                 .map(|content| extract::sanitize_html(content, base.clone()))
                 .transpose()?;
+            let content_fetched = feed_content.is_some();
+            let content = feed_content;
             articles.push(crate::extract::ListedArticle {
                 article: crate::extract::Article {
                     title: extract::xml_text(title),
@@ -205,6 +232,7 @@ impl Fetcher {
                     published: Some(published.to_utc()),
                     summary,
                     content,
+                    content_fetched,
                 },
                 date_failed: false,
             });
@@ -253,6 +281,7 @@ impl Fetcher {
                 continue;
             }
             let summary = item.description().map(extract::html_text);
+            let feed_content = item.content();
             let content = match item.content() {
                 Some(content) => Some(extract::sanitize_html(content, base.clone())?),
                 None if item.description().is_some() => Some(extract::sanitize_html(
@@ -268,6 +297,7 @@ impl Fetcher {
                     published: date_result.0,
                     summary,
                     content,
+                    content_fetched: feed_content.is_some(),
                 },
                 date_failed: date_result.1,
             });

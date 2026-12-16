@@ -16,6 +16,7 @@ pub struct Article {
     pub published: Option<DateTime<Utc>>,
     pub summary: Option<String>,
     pub content: Option<String>,
+    pub content_fetched: bool,
 }
 
 pub struct ListedArticle {
@@ -66,6 +67,7 @@ pub fn listing(html: &str, base: &Url, source: &Source, timezone: Tz) -> Listing
                 published,
                 summary,
                 content: None,
+                content_fetched: false,
             },
             date_failed,
         });

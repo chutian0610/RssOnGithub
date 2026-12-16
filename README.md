@@ -42,7 +42,7 @@ cargo build --locked --release
 ```
 
 - `http` 是默认模式，直接读取 HTML。`browser` 需要系统安装 Chrome 或 Chromium，CLI 也接受 `--chrome-path`。
-- `rss` 直接读取站点已有的 RSS 或 Atom feed。feed 条目的 `content:encoded` 会清理为正文；只有 `description` 时，清理后的描述同时作为摘要和正文。这个模式不配置 `selectors`、`pagination` 或 `detail`。
+- `rss` 直接读取站点已有的 RSS 或 Atom feed。feed 条目的 `content:encoded` 会清理为正文；只有 `description` 时，清理后的描述同时作为摘要和正文。RSS 不配置 `selectors` 或 `pagination`；配置可选的 `detail.content` 后，会按详情页上限补抓原文正文。`detail.mode` 默认对 RSS 使用 `http`，可设为 `browser`。
 - 浏览器模式会等待至少一个条目出现标题和链接，再提取列表。站点提供明确的加载完成标记时，可以用可选的 `wait_for` 等待该元素。
 - `title`、`link` 等选择器以每个 `item` 为范围。`date` 和 `summary` 可以省略。日期优先读取 `datetime` 属性，支持 RFC 3339、RFC 2822 和 `YYYY-MM-DD`。
 - `selectors.date_pattern` 可从混合文字中提取日期。正则需包含一个捕获组，例如 `'(\d{4}-\d{2}-\d{2})$'`。配置了日期但解析失败时保留条目，沿用已记录的发布日期，缺失时按首次发现日期归档。
