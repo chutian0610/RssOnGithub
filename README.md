@@ -1,24 +1,48 @@
 # RssOnGithub
 
-Rust CLI，把文章列表转换为 Miniflux 可订阅的 RSS 和静态阅读页。采集与渲染拆成两个命令：`collect` 维护文章历史并输出版本化 `site-model.json`；`render` 只读取这份渲染契约生成 RSS 和网页。
+Rust CLI，把文章列表转换为 RSS 和静态阅读页。采集与渲染拆成两个阶段：`collect` 抓取来源、维护文章历史，并输出版本化的[渲染契约](GLOSSARY.md)；`render` 只读取这份契约，生成 RSS 和网页。
+
+线上站点：<https://github.victorchu.info/RssOnGithub/>
+
+## 核心能力
+
+- 支持 `http`、`browser` 和 `rss` 三种采集模式；HTML 列表可翻页，feed 可按详情页补抓正文。
+- 文章历史保存在私有 `state.json`；渲染输入是版本化 `site-model.json`，两个阶段可以独立失败、重跑和演进。
+- RSS 由 `render` 统一生成，包括聚合 RSS、OPML 和每个来源的 RSS。
+- 网页提供 `plain` 与 `rich` 两个渲染器：plain 不依赖 JavaScript，是 CLI 默认值；rich 使用 Astro 预渲染并用 JavaScript 渐进增强，是站点发布默认值。
+- 局部来源或页面失败时，已抓到的有效条目仍会入库并发布；全部来源失败时命令返回非零退出码。
 
 ## 本地运行
 
+准备 Rust 工具链。使用 `browser` 模式或浏览器集成测试时，还需要 Chrome 或 Chromium。
+
 ```sh
 cargo build --locked --release
+
+# 抓取来源，维护文章历史，并生成渲染契约
 ./target/release/rssongithub collect \
   --config sources.yml --state state.json --site-model site-model.json
+
+# 从渲染契约生成发布产物
 ./target/release/rssongithub render \
   --site-model site-model.json --out public --renderer plain
 ```
 
-默认配置抓取 [plantegg 的归档页](https://plantegg.github.io/archives/) 和 [Kris 的博客](https://kriszhang.com/)。打开 `public/index.html` 可以预览阅读页；来源目录在 `public/sources/index.html`，来源阅读入口在 `public/sources/<id>.html`，来源月度归档在 `public/sources/<id>/archive/YYYY-MM.html`，条目页在 `public/entries/<source>/<entry-id>.html`，日期索引在 `public/daily/YYYY-MM-DD.html`，每个来源的 RSS 在 `public/feeds/<id>.xml`。
+需要 JavaScript 渐进增强时，先安装 rich 渲染器依赖，再把 `--renderer` 改成 `rich`：
 
-`entry_id` 是 `source_id`、换行和原文链接的 SHA-256，因此完整保留为 64 位小写十六进制。日期优先取源站的发布时间，缺失时使用首次发现时间。阅读页按配置中的时区分组，默认是 `Asia/Shanghai`。聚合 RSS 在 `public/rss.xml`，保留全站最近 100 篇；OPML 批量导入文件在 `public/opml.xml`。每个来源的 RSS 也保留最近 100 篇，条目页使用已保存的全部条目。来源目录展示全部配置来源，包括暂无条目的来源。每个来源阅读入口只列出该来源的条目，并按时间倒序排列。首页只保留来源目录、聚合 RSS 和 OPML 入口。一个来源抓取失败时，已有条目仍会参与生成。如果所有来源都失败，CLI 会返回非零退出码。
+```sh
+cd renderer/rich
+npm ci --ignore-scripts
+npm run build
+cd ../..
+./target/release/rssongithub render --renderer rich
+```
+
+本地预览入口是 `public/index.html`。完整的页面路径、RSS/OPML 路径、数量上限和渲染契约规则见[发布产物](docs/outputs.md)。
 
 ## 配置来源
 
-在 `sources.yml` 的 `sources` 中追加一项，并替换 URL 和 CSS 选择器：
+`sources.yml` 的顶层包含可选 `timezone`（默认 `Asia/Shanghai`）和必填 `sources`。下面是一个 browser 来源示例：
 
 ```yaml
 - id: example
@@ -41,39 +65,15 @@ cargo build --locked --release
     summary: .excerpt
 ```
 
-- `http` 是默认模式，直接读取 HTML。`browser` 需要系统安装 Chrome 或 Chromium，CLI 也接受 `--chrome-path`。
-- `rss` 直接读取站点已有的 RSS 或 Atom feed。feed 条目的 `content:encoded` 会清理为正文；只有 `description` 时，清理后的描述同时作为摘要和正文。RSS 不配置 `selectors` 或 `pagination`；配置可选的 `detail.content` 后，会按详情页上限补抓原文正文。`detail.mode` 默认对 RSS 使用 `http`，可设为 `browser`。
-- 浏览器模式会等待至少一个条目出现标题和链接，再提取列表。站点提供明确的加载完成标记时，可以用可选的 `wait_for` 等待该元素。
-- `title`、`link` 等选择器以每个 `item` 为范围。`date` 和 `summary` 可以省略。日期优先读取 `datetime` 属性，支持 RFC 3339、RFC 2822 和 `YYYY-MM-DD`。
-- `selectors.date_pattern` 可从混合文字中提取日期。正则需包含一个捕获组，例如 `'(\d{4}-\d{2}-\d{2})$'`。配置了日期但解析失败时保留条目，沿用已记录的发布日期，缺失时按首次发现日期归档。
-- `pagination.next` 在整个列表页匹配下一页的链接。`max_pages` 包含首页，默认为 1。后续页抓取失败时，保留此前抓到的条目。
-- `pagination.max_items` 和 `recent_days` 控制翻页深度。没有日期窗口时，唯一条目达到上限后停止；配置日期窗口时，即使条目数先超过上限，也会翻到窗口边界为止，保证最近 N 天完整。两者都在完整解析一个列表页后判断，因此最多会多保留当前页的有效条目。`recent_days` 需要配置日期选择器。`delay_seconds` 控制相邻列表页之间的等待，默认 1 秒，可设为 0 关闭。
-- 配置了 `detail.content` 才请求详情页，每个来源每轮默认最多补抓 10 篇。优先补抓发布日期较新的条目，已有正文直接复用。`detail.exclude` 可排除正文容器里的导航等元素。RSS 和条目页共用清理后的正文。
-- `timeout_seconds` 是单个页面的超时。浏览器模式下，详情页会等待 `detail.content` 出现内容。
+三种模式的完整字段、默认值、校验规则和示例见[采集配置](docs/configuration.md)。
 
-## 渲染器
+## 渲染器与发布
 
-`--renderer plain` 是 CLI 默认值，生成不依赖 JavaScript 的 HTML。`--renderer rich` 使用 Astro 预渲染同一公开路径，再用 JavaScript 渐进增强阅读体验；它需要 Node.js 和 npm，默认从 `renderer/rich` 读取实现。站点发布 workflow 默认选择 `rich`，仍可显式选择 `plain` 用于诊断或回退。
-
-```sh
-cd renderer/rich
-npm ci --ignore-scripts
-npm run build
-cd ../..
-./target/release/rssongithub render --renderer rich
-```
-
-RSS 始终由 `render` 从渲染契约统一生成一次，两个网页渲染器只负责 HTML 和静态资源。
+`plain` 生成不依赖 JavaScript 的 HTML，`rich` 使用 Astro 预渲染同一公开路径。渲染器选择不影响公开 URL；rich 发布时固定使用 `/RssOnGithub` 基础路径。架构决策见 [ADR 0010](docs/adr/0010-publish-rich-renderer-by-default.md) 和 [ADR 0011](docs/adr/0011-publish-rich-site-under-project-base.md)。
 
 ## GitHub Actions
 
-`Collect articles` 每天北京时间 11:17 运行，也可以手动触发。它从同一分支最新的有效 artifact 恢复状态，上传覆盖式的 `rssongithub-state` 和本次独立的 `rssongithub-site-model-<run-id>`，但不会直接部署。
-
-`Render site` 在采集成功后自动运行，下载触发采集 run 的渲染契约并发布默认 `rich`。也可以手动运行：`collection_run_id` 为空时选择 main 最新成功采集；`renderer` 可显式选择 `plain` 或 `rich`；`publish` 控制手动链路是否发布。渲染失败时不会发布，旧站点保持不变。
-
-`Check` 在 push 和 PR 上运行格式化、测试、Clippy、workflow 和 shell 脚本检查，以及 rich 渲染器构建。渲染 job 会先确认 GitHub runner 可用的 Chrome 路径。发布 job 使用可测试的 `scripts/publish-gh-pages.sh`，force push 后校验 Pages source 仍然是 `gh-pages` 分支的 legacy 部署。
-
-采集和渲染的 Actions Summary 分别显示抓取、渲染和失败原因。原始报告分别是 `rssongithub-collection-report-<attempt>` 和 `rssongithub-render-report-<attempt>`；渲染产物 artifact 保留 14 天，文章历史和渲染契约保留 90 天。发布前先在 **Settings → Pages** 选择 **Deploy from a branch** 和 `gh-pages` 分支。
+`Collect articles` 和 `Render site` 分开运行，渲染成功后通过 `gh-pages` 分支发布。手动渲染可以选择渲染器、采集 run 和是否发布。完整流程、输入、artifact 保留期、发布前置条件与故障边界见 [CI/CD 运维](docs/operations.md)。
 
 ## 运行报告
 
@@ -92,8 +92,29 @@ RSS 始终由 `render` 从渲染契约统一生成一次，两个网页渲染器
 ## 验证
 
 ```sh
+cargo fmt --all -- --check
 cargo test --locked
 cargo test --locked --test cli -- --ignored
+cargo clippy --locked --all-targets -- -D warnings
 ```
 
-第二个命令需要 Chrome 或 Chromium。可以用 `RSSONGITHUB_CHROME_PATH` 指定测试所用的浏览器可执行文件。
+需要 Chrome 或 Chromium 的集成测试命令，可用 `RSSONGITHUB_CHROME_PATH` 指定浏览器可执行文件。
+
+Rich 渲染器构建：
+
+```sh
+cd renderer/rich
+npm ci --ignore-scripts
+npm run build
+```
+
+## 文档地图
+
+| 文档 | 用途 |
+| --- | --- |
+| [文档地图](docs/index.md) | 按任务查找用户、架构和 Agent 文档。 |
+| [采集配置](docs/configuration.md) | 三种来源模式的字段、默认值、约束与示例。 |
+| [发布产物](docs/outputs.md) | 公开路径、RSS/OPML、稳定 ID 与日期归档规则。 |
+| [CI/CD 运维](docs/operations.md) | 调度、artifact、手动渲染、Pages 发布与检查。 |
+| [术语表](GLOSSARY.md) | 领域术语和禁用别名。 |
+| [决策记录](docs/adr/) | 已接受的架构决策、状态和影响。 |
