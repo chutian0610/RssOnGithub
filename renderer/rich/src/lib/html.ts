@@ -23,7 +23,11 @@ export function removeDuplicateTitleHeading(contentHtml: string, title: string):
     .replace(/[\s\p{P}\p{S}]/gu, '');
   const headingTitle = normalize(heading[1]);
   const entryTitle = normalize(title);
-  if (!entryTitle || (headingTitle !== entryTitle && !headingTitle.includes(entryTitle))) {
+  const titleMatches =
+    headingTitle === entryTitle ||
+    headingTitle.includes(entryTitle) ||
+    entryTitle.includes(headingTitle);
+  if (!entryTitle || !titleMatches) {
     return contentHtml;
   }
 

@@ -27,7 +27,7 @@ const DATED_SECOND_PAGE: &str =
 fn dated_first_page() -> String {
     FIRST_PAGE.replace("/page-two", "/dated-page-two")
 }
-const STORY_BODY: &str = r#"<main class="entry-body"><h1>Newest</h1><p>Full story</p><pre><code>let x = 1;</code></pre><img src="/image.png"><a href="notes">Notes</a><script>fixture_marker</script><aside class="post-tools">Unrelated navigation</aside></main>"#;
+const STORY_BODY: &str = r#"<main class="entry-body"><h1>New</h1><p>Full story</p><pre><code>let x = 1;</code></pre><img src="/image.png"><a href="notes">Notes</a><script>fixture_marker</script><aside class="post-tools">Unrelated navigation</aside></main>"#;
 const BROWSER_PAGE: &str = r#"<!doctype html><main><article><a>Loading</a></article></main>
 <script>
 setTimeout(async () => {
@@ -948,7 +948,7 @@ fn renders_rich_collapsible_searchable_source_selector() {
 
 #[test]
 #[ignore = "requires npm"]
-fn renders_rich_entry_title_once_when_source_body_repeats_it() {
+fn renders_rich_entry_title_once_when_source_body_shortens_it() {
     let server = Server::start();
     let temp = tempdir().unwrap();
     configure_pagination(
