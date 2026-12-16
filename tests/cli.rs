@@ -27,7 +27,7 @@ const DATED_SECOND_PAGE: &str =
 fn dated_first_page() -> String {
     FIRST_PAGE.replace("/page-two", "/dated-page-two")
 }
-const STORY_BODY: &str = r#"<main class="entry-body"><p>Full story</p><pre><code>let x = 1;</code></pre><img src="/image.png"><a href="notes">Notes</a><script>fixture_marker</script><aside class="post-tools">Unrelated navigation</aside></main>"#;
+const STORY_BODY: &str = r#"<main class="entry-body"><h1>Newest</h1><p>Full story</p><pre><code>let x = 1;</code></pre><img src="/image.png"><a href="notes">Notes</a><script>fixture_marker</script><aside class="post-tools">Unrelated navigation</aside></main>"#;
 const BROWSER_PAGE: &str = r#"<!doctype html><main><article><a>Loading</a></article></main>
 <script>
 setTimeout(async () => {
@@ -929,7 +929,8 @@ fn renders_rich_collapsible_searchable_source_selector() {
     let source_view =
         std::fs::read_to_string(temp.path().join("public/sources/source-01.html")).unwrap();
     assert!(source_view.contains(r#"href="../feeds/source-01.xml""#));
-    assert!(entry.contains("<h1>"));
+    assert_eq!(entry.matches("<h1").count(), 1);
+    assert!(entry.contains(r#"class="github-corner""#));
 
     assert!(index.contains("source-option"));
     assert!(index.contains("ArrowDown"));
@@ -943,6 +944,25 @@ fn renders_rich_collapsible_searchable_source_selector() {
     assert!(index.contains("entries/source-01/"));
     assert!(index.contains(r#"href="archive/""#));
     assert!(temp.path().join("public/daily/2025-02-03.html").is_file());
+}
+
+#[test]
+#[ignore = "requires npm"]
+fn renders_rich_entry_title_once_when_source_body_repeats_it() {
+    let server = Server::start();
+    let temp = tempdir().unwrap();
+    configure_pagination(
+        temp.path(),
+        &server,
+        "    detail:\n      content: .entry-body\n      max_per_run: 1\n",
+    );
+    expect_success(&collect(temp.path()));
+    let renderer_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("renderer/rich");
+    expect_success(&render_rich(temp.path(), &renderer_root));
+
+    let entry = read_entry_with_title(temp.path(), "sample", "Newest");
+    assert!(entry.contains("<p>Full story</p>"));
+    assert_eq!(entry.matches("<h1").count(), 1);
 }
 
 #[test]

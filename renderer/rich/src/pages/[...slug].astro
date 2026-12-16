@@ -2,7 +2,7 @@
 import Site from '../layouts/Site.astro';
 import model from '../data/site-model.json';
 import { monthSlug } from '../lib/archive';
-import { escapeHtml } from '../lib/html';
+import { escapeHtml, removeDuplicateTitleHeading } from '../lib/html';
 import {
   sourceArchiveMonths,
   sourceMonthEntries,
@@ -113,14 +113,18 @@ if (kind === 'source') {
     </section></div>
   `;
 } else if (kind === 'entry') {
+  const contentHtml = removeDuplicateTitleHeading(entry.content_html ?? '', entry.title);
   title = entry.title;
   body = `
     <div class="shell"><article class="entry">
       <header><p class="meta"><span>${escapeHtml(sourceTitle.get(entry.source_id))}</span><time datetime="${entry.archive_date}">${entry.archive_date}</time></p><h1>${escapeHtml(entry.title)}</h1></header>
       ${entry.summary_html ?? ''}
-      <div class="article-body">${entry.content_html ?? ''}</div>
-      <p><a href="${escapeHtml(entry.url)}" rel="noopener noreferrer">阅读原文</a></p>
-      <p><a href="../../index.html">全部日期</a></p>
+      <div class="article-body">${contentHtml}</div>
+      <nav class="entry-actions" aria-label="条目操作">
+        <a class="original" href="${escapeHtml(entry.url)}" rel="noopener noreferrer">阅读原文</a>
+        <a href="../../sources/${escapeHtml(entry.source_id)}.html">返回 ${escapeHtml(sourceTitle.get(entry.source_id))}</a>
+        <a href="../../index.html">返回首页</a>
+      </nav>
     </article></div>
   `;
 } else {
