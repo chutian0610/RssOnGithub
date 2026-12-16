@@ -2,7 +2,7 @@
 import Site from '../../layouts/Site.astro';
 import model from '../../data/site-model.json';
 import { sourceEntries } from '../../lib/source';
-import { escapeHtml } from '../../lib/html';
+import { pageHeader, siteHref } from '../../lib/markup';
 
 const entriesBySource = new Map(
   model.sources.map((source) => [
@@ -13,15 +13,13 @@ const entriesBySource = new Map(
 
 const body = `
   <div class="shell"><section class="source-catalog" aria-labelledby="sources-heading">
-    <header class="page-head">
-      <p class="meta"><a href="../index.html">首页</a></p>
-      <h1 id="sources-heading">来源目录</h1>
-      <nav class="rss-links" aria-label="批量订阅">
-        <a href="../rss.xml">全部 RSS</a>
-        <a href="../opml.xml" download="opml.xml">OPML 导入</a>
-      </nav>
-    </header>
-    <ol class="sources">
+    ${pageHeader({
+      headingId: 'sources',
+      title: '来源目录',
+      count: model.sources.length,
+      countLabel: '个来源',
+    })}
+    <ol class="source-grid">
       ${model.sources.map((source) => {
         const entries = entriesBySource.get(source.id) ?? [];
         const latest = entries.reduce(
@@ -30,14 +28,17 @@ const body = `
         );
         return `
           <li>
-            <h2>${escapeHtml(source.title)}</h2>
-            <p class="count">${entries.length} 篇</p>
-            ${latest ? `<p class="meta">最近更新<time datetime="${latest.archive_date}">${latest.archive_date}</time></p>` : '<p class="meta">暂无条目</p>'}
-            <nav aria-label="${escapeHtml(source.title)} 订阅">
-              <a href="${escapeHtml(source.id)}.html">阅读</a>
-              <a href="../feeds/${escapeHtml(source.id)}.xml">RSS</a>
-              <a href="${escapeHtml(source.url)}" rel="noopener noreferrer">原文站点</a>
-            </nav>
+            <p class="source-name"><a href="${siteHref(`sources/${source.id}.html`)}">${source.title}</a></p>
+            <p class="source-summary">
+              <span>${entries.length} 篇</span>
+              <span class="summary-separator" aria-hidden="true"></span>
+              ${latest ? `<time datetime="${latest.archive_date}">更新于 ${latest.archive_date}</time>` : '<span>暂无条目</span>'}
+            </p>
+            <div class="page-actions">
+              <a class="action" href="${siteHref(`sources/${source.id}.html`)}">阅读</a>
+              <a class="action" href="${siteHref(`feeds/${source.id}.xml`)}">RSS</a>
+              <a class="action primary" href="${siteHref(source.url)}" rel="noopener noreferrer">原文站点</a>
+            </div>
           </li>
         `;
       }).join('')}
@@ -46,4 +47,12 @@ const body = `
 `;
 ---
 
-<Site title="来源目录" base="" body={body} />
+<Site
+  title="来源目录"
+  body={body}
+  section="sources"
+  actions={[
+    { label: '全部 RSS', href: 'rss.xml' },
+    { label: 'OPML 导入', href: 'opml.xml', download: 'opml.xml' },
+  ]}
+/>

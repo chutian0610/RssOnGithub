@@ -2,66 +2,54 @@
 import Site from '../layouts/Site.astro';
 import model from '../data/site-model.json';
 import { entryCount, monthSlug } from '../lib/archive';
-import { sourceEntries } from '../lib/source';
-import { escapeHtml } from '../lib/html';
+import { entryCard, pageHeader, siteHref } from '../lib/markup';
 
 const sourceTitle = new Map(model.sources.map((source) => [source.id, source.title]));
+const listActions = [
+  { label: '全部 RSS', href: 'rss.xml' },
+  { label: 'OPML 导入', href: 'opml.xml', download: 'opml.xml' },
+];
 const latest = model.latest
   .map((reference) => model.entries.find((entry) => entry.source_id === reference.source_id && entry.entry_id === reference.entry_id))
   .filter((entry) => entry !== undefined);
 const body = `
   <div class="shell">
-    <header class="masthead">
-      <div><h1>RssOnGithub</h1><p>每天收录可订阅的技术写作</p></div>
-      <div class="controls">
-        <nav class="rss-links" aria-label="站点导航">
-          <a href="sources/">来源目录</a>
-          <a href="rss.xml">全部 RSS</a>
-          <a href="opml.xml" download="opml.xml">OPML 导入</a>
-        </nav>
+    <section class="home-view" aria-labelledby="home-heading">
+      ${pageHeader({
+        headingId: 'home',
+        title: '每日阅读',
+        description: '每天收录可订阅的技术写作',
+        count: latest.length,
+        actions: [
+          { label: '来源目录', href: 'sources/' },
+        ],
+      })}
+      ${latest.length ? `
+        <div class="card-grid">
+          ${latest.map((entry) => entryCard(entry, sourceTitle.get(entry.source_id) ?? '')).join('')}
+        </div>
+      ` : '<p class="empty">暂无条目</p>'}
+    </section>
+    <section class="archive-preview" aria-labelledby="archive-preview-heading">
+      <div class="section-heading">
+        <h2 id="archive-preview-heading">近期归档</h2>
+        <a class="section-link" href="archive/">完整归档</a>
       </div>
-    </header>
-    <details class="source-selector" data-source-selector>
-      <summary id="source-selector-summary"><span>选择来源</span><span>${model.sources.length} 个来源</span></summary>
-      <div class="source-selector-panel">
-        <label class="visually-hidden" for="source-search">查找来源</label>
-        <input id="source-search" class="source-search" type="search" autocomplete="off" aria-controls="source-options" aria-describedby="source-selector-count" placeholder="查找来源">
-        <p id="source-selector-count" class="source-selector-count" aria-live="polite" aria-atomic="true">${model.sources.length} 个来源</p>
-        <ul id="source-options" class="source-options">
-          ${model.sources.map((source) => {
-            const count = sourceEntries(model.entries, source.id).length;
-            return `
-              <li class="source-option" data-search="${escapeHtml(source.id)} ${escapeHtml(source.title)}">
-                <a href="sources/${escapeHtml(source.id)}.html">
-                  <span>${escapeHtml(source.title)}</span>
-                  <span>${count} 篇</span>
-                </a>
-              </li>
-            `;
-          }).join('')}
-        </ul>
-      </div>
-    </details>
-    <div class="card-grid">
-      ${latest.map((entry) => `
-        <article class="card" data-source="${entry.source_id}">
-          <p class="meta"><span>${escapeHtml(sourceTitle.get(entry.source_id))}</span><time datetime="${entry.archive_date}">${entry.archive_date}</time></p>
-          <h2><a href="entries/${escapeHtml(entry.source_id)}/${escapeHtml(entry.entry_id)}.html">${escapeHtml(entry.title)}</a></h2>
-          <div class="excerpt">${entry.summary_html ?? ''}</div>
-        </article>
-      `).join('')}
-    </div>
-    <section class="archive" aria-labelledby="archive-heading">
-      <h2 id="archive-heading">归档</h2>
-      <ul class="archive-summary">
-        ${model.archive.flatMap((year) => year.months.map((month) => ({ year, month }))).slice(0, 3).map(({ year, month }) => `
-          <li><a href="archive/${monthSlug(year.year, month.month)}.html"><time datetime="${monthSlug(year.year, month.month)}">${year.year}年${month.month}月</time><span>${entryCount([month])} 篇</span></a></li>
-        `).join('')}
-      </ul>
-      <p class="archive-more"><a href="archive/">进入完整归档</a></p>
+      <ol class="time-list">
+        ${model.archive
+          .flatMap((year) => year.months.map((month) => ({ year, month })))
+          .slice(0, 4)
+          .map(({ year, month }) => `
+            <li>
+              <a href="${siteHref(`archive/${monthSlug(year.year, month.month)}.html`)}">
+                <time datetime="${monthSlug(year.year, month.month)}">${year.year}年${month.month}月</time>
+                <span>${entryCount([month])} 篇</span>
+              </a>
+            </li>
+          `).join('')}
+      </ol>
     </section>
   </div>
 `;
 ---
-
-<Site title="每日阅读" base="" body={body} />
+<Site title="每日阅读" body={body} section="home" actions={listActions} />

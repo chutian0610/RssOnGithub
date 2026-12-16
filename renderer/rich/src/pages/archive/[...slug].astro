@@ -2,6 +2,7 @@
 import Site from '../../layouts/Site.astro';
 import model from '../../data/site-model.json';
 import { entryCount, monthSlug, type ArchivePageProps } from '../../lib/archive';
+import { pageHeader, siteHref } from '../../lib/markup';
 
 export function getStaticPaths() {
   return model.archive.flatMap((archiveYear) => [
@@ -17,22 +18,35 @@ export function getStaticPaths() {
 }
 
 const props = Astro.props as ArchivePageProps;
+const listActions = [
+  { label: '全部 RSS', href: 'rss.xml' },
+  { label: 'OPML 导入', href: 'opml.xml', download: 'opml.xml' },
+];
 let body: string;
 let title: string;
+let breadcrumbs: { label: string; href?: string }[];
 
 if (props.kind === 'year') {
   const { archiveYear } = props;
   title = `${archiveYear.year}年归档`;
+  breadcrumbs = [
+    { label: '完整归档', href: 'archive/index.html' },
+    { label: `${archiveYear.year}年` },
+  ];
   body = `
-    <div class="shell"><section class="archive-page">
-      <header class="page-head">
-        <p class="meta"><a href="index.html">完整归档</a></p>
-        <h1>${archiveYear.year}年</h1>
-        <p class="count">${entryCount(archiveYear.months)} 篇</p>
-      </header>
-      <ol class="archive-months">
+    <div class="shell"><section class="archive-view">
+      ${pageHeader({
+        title: `${archiveYear.year}年`,
+        count: entryCount(archiveYear.months),
+      })}
+      <ol class="time-list">
         ${archiveYear.months.map((month) => `
-          <li><a href="${monthSlug(archiveYear.year, month.month)}.html"><time datetime="${monthSlug(archiveYear.year, month.month)}">${archiveYear.year}年${month.month}月</time><span>${entryCount([month])} 篇</span></a></li>
+          <li>
+            <a href="${siteHref(`archive/${monthSlug(archiveYear.year, month.month)}.html`)}">
+              <time datetime="${monthSlug(archiveYear.year, month.month)}">${archiveYear.year}年${month.month}月</time>
+              <span>${entryCount([month])} 篇</span>
+            </a>
+          </li>
         `).join('')}
       </ol>
     </section></div>
@@ -40,16 +54,25 @@ if (props.kind === 'year') {
 } else {
   const { archiveYear, archiveMonth: month } = props;
   title = `${archiveYear.year}年${month.month}月归档`;
+  breadcrumbs = [
+    { label: '完整归档', href: 'archive/index.html' },
+    { label: `${archiveYear.year}年`, href: `archive/${archiveYear.year}.html` },
+    { label: `${archiveYear.year}年${month.month}月` },
+  ];
   body = `
-    <div class="shell"><section class="archive-page">
-      <header class="page-head">
-        <p class="meta"><a href="${archiveYear.year}.html">${archiveYear.year}年</a></p>
-        <h1><time datetime="${monthSlug(archiveYear.year, month.month)}">${archiveYear.year}年${month.month}月</time></h1>
-        <p class="count">${entryCount([month])} 篇</p>
-      </header>
-      <ul class="archive-days">
+    <div class="shell"><section class="archive-view">
+      ${pageHeader({
+        title: `${archiveYear.year}年${month.month}月`,
+        count: entryCount([month]),
+      })}
+      <ul class="time-list">
         ${month.days.map((day) => `
-          <li><a href="../daily/${day.date}.html"><time datetime="${day.date}">${day.date}</time><span>${day.count} 篇</span></a></li>
+          <li>
+            <a href="${siteHref(`daily/${day.date}.html`)}">
+              <time datetime="${day.date}">${day.date}</time>
+              <span>${day.count} 篇</span>
+            </a>
+          </li>
         `).join('')}
       </ul>
     </section></div>
@@ -57,4 +80,10 @@ if (props.kind === 'year') {
 }
 ---
 
-<Site title={title} base="" body={body} />
+<Site
+  title={title}
+  body={body}
+  section="archive"
+  {breadcrumbs}
+  actions={listActions}
+/>

@@ -8,6 +8,7 @@ export function escapeHtml(value: unknown): string {
 }
 
 export function removeDuplicateTitleHeading(contentHtml: string, title: string): string {
+  contentHtml = contentHtml.replaceAll(/<a\b[^>]*>\s*<\/a>/gi, '');
   const heading = /<h1\b[^>]*>([\s\S]*?)<\/h1>/i.exec(contentHtml);
   if (!heading) return contentHtml;
 

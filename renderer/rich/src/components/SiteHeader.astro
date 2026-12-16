@@ -1,0 +1,84 @@
+---
+export interface HeaderLink {
+  label: string;
+  href: string;
+  external?: boolean;
+  download?: string;
+}
+
+export interface HeaderBreadcrumb extends HeaderLink {
+  href?: string;
+}
+
+interface Props {
+  section: 'home' | 'sources' | 'archive';
+  breadcrumbs?: HeaderBreadcrumb[];
+  actions?: HeaderLink[];
+}
+
+const { section, breadcrumbs = [], actions = [] } = Astro.props;
+const baseUrl = import.meta.env.BASE_URL.replace(/\/$/, '');
+const siteHref = (href: string) =>
+  href.startsWith('http://') || href.startsWith('https://')
+    ? href
+    : `${baseUrl}/${href.replace(/^\//, '')}`;
+const navigation = [
+  { label: '首页', href: `${baseUrl}/`, section: 'home' },
+  { label: '来源', href: `${baseUrl}/sources/`, section: 'sources' },
+  { label: '归档', href: `${baseUrl}/archive/`, section: 'archive' },
+];
+---
+
+<header class="site-header">
+  <div class="header-shell">
+    <div class="header-primary">
+      <a class="brand" href={`${baseUrl}/`}>RssOnGithub</a>
+      <nav class="primary-nav" aria-label="主导航">
+        {
+          navigation.map((link) => (
+            <a
+              href={link.href}
+              class:list={[{ active: link.section === section }]}
+              aria-current={link.section === section ? 'page' : undefined}
+            >
+              {link.label}
+            </a>
+          ))
+        }
+      </nav>
+      {
+        actions.length > 0 && (
+          <nav class="header-actions" aria-label="站点操作">
+            {actions.map((action) => (
+              <a
+                href={siteHref(action.href)}
+                class:list={['header-action', { external: action.external }]}
+                rel={action.external ? 'noopener noreferrer' : undefined}
+                download={action.download}
+              >
+                {action.label}
+              </a>
+            ))}
+          </nav>
+        )
+      }
+    </div>
+    {
+      breadcrumbs.length > 0 && (
+        <nav class="breadcrumb" aria-label="当前位置">
+          <ol>
+            {breadcrumbs.map((crumb) => (
+              <li>
+                {crumb.href ? (
+                  <a href={siteHref(crumb.href)}>{crumb.label}</a>
+                ) : (
+                  <span aria-current="page">{crumb.label}</span>
+                )}
+              </li>
+            ))}
+          </ol>
+        </nav>
+      )
+    }
+  </div>
+</header>

@@ -1,15 +1,18 @@
 ---
+import SiteHeader, { type HeaderBreadcrumb, type HeaderLink } from '../components/SiteHeader.astro';
 import { ClientRouter } from 'astro:transitions';
 import render from '../data/render.json';
 import '../styles/global.css';
 
 interface Props {
   title: string;
-  base: string;
   body: string;
+  section?: 'home' | 'sources' | 'archive';
+  breadcrumbs?: HeaderBreadcrumb[];
+  actions?: HeaderLink[];
 }
 
-const { title, base, body } = Astro.props;
+const { title, body, section = 'home', breadcrumbs = [], actions = [] } = Astro.props;
 ---
 
 <!doctype html>
@@ -17,6 +20,12 @@ const { title, base, body } = Astro.props;
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script is:inline>
+      const storedTheme = localStorage.getItem('rssongithub-theme');
+      if (storedTheme === 'dark' || storedTheme === 'light') {
+        document.documentElement.classList.toggle('theme-dark', storedTheme === 'dark');
+      }
+    </script>
     <title>{title} | RssOnGithub</title>
     <ClientRouter />
   </head>
@@ -37,59 +46,25 @@ const { title, base, body } = Astro.props;
         />
       </svg>
     </a>
+    <SiteHeader {section} {breadcrumbs} {actions} />
     <main>
       <Fragment set:html={body} />
     </main>
     <footer class="site-footer">
-      <p class="build-note">
-        RSS 生成于
-        <time class="build-time" datetime={render.rendered_at}>
-          {render.rendered_at_display}
-        </time>
-        Asia/Shanghai
-      </p>
-      <div class="controls">
+      <div class="footer-shell">
+        <p class="build-note">
+          RSS 生成于
+          <time class="build-time" datetime={render.rendered_at}>
+            {render.rendered_at_display}
+          </time>
+          Asia/Shanghai
+        </p>
+        <button id="theme-toggle" class="theme-toggle" type="button">深色</button>
       </div>
     </footer>
     <button class="to-top" type="button">回顶部</button>
     <script>
-      import '../scripts/source-selector';
-
-      const root = document.documentElement;
-      const storedTheme = localStorage.getItem('rssongithub-theme');
-      if (storedTheme === 'dark' || storedTheme === 'light') {
-        root.classList.toggle('theme-dark', storedTheme === 'dark');
-      }
-
-      const themeToggle = document.createElement('button');
-      themeToggle.type = 'button';
-      themeToggle.className = 'theme-toggle';
-      themeToggle.textContent = root.classList.contains('theme-dark') ? '浅色' : '深色';
-      const controls = document.querySelector('.controls');
-      if (controls) {
-        controls.append(themeToggle);
-      } else {
-        themeToggle.classList.add('to-top');
-        document.body.append(themeToggle);
-      }
-
-      themeToggle.addEventListener('click', () => {
-        const dark = root.classList.toggle('theme-dark');
-        localStorage.setItem('rssongithub-theme', dark ? 'dark' : 'light');
-        themeToggle.textContent = dark ? '浅色' : '深色';
-      });
-
-      const progress = document.querySelector('.progress');
-      const toTop = document.querySelector('.to-top');
-      const updateScroll = () => {
-        const maximum = document.documentElement.scrollHeight - window.innerHeight;
-        const ratio = maximum > 0 ? window.scrollY / maximum : 0;
-        if (progress) progress.style.width = `${ratio * 100}%`;
-        toTop?.classList.toggle('visible', window.scrollY > 400);
-      };
-      updateScroll();
-      window.addEventListener('scroll', updateScroll, { passive: true });
-      toTop?.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+      import '../scripts/site-ui';
     </script>
   </body>
 </html>

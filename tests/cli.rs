@@ -798,9 +798,9 @@ fn renders_repository_link_and_updates_rich_rss_build_time() {
     assert!(index.contains(r#"href="https://github.com/chutian0610/RssOnGithub""#));
     assert!(index.contains(r#"class="github-corner""#));
     assert!(!index.contains(">GitHub 仓库</a>"));
-    assert!(index.contains(r#"href="rss.xml""#));
+    assert!(index.contains(r#"href="/RssOnGithub/rss.xml""#));
     assert!(index.contains(">全部 RSS</a>"));
-    assert!(index.contains(r#"href="opml.xml""#));
+    assert!(index.contains(r#"href="/RssOnGithub/opml.xml""#));
     assert!(index.contains(">OPML 导入</a>"));
     assert!(index.contains(r#"<time class="build-time" datetime=""#));
     assert!(index.contains("Asia/Shanghai"));
@@ -814,7 +814,7 @@ fn renders_repository_link_and_updates_rich_rss_build_time() {
     assert!(first_feed_times.contains(&first_page_time));
     assert_eq!(first_feed_times.len(), 2);
     assert!(index.contains("entries/sample/"));
-    assert!(index.contains(r#"href="archive/2025-04.html""#));
+    assert!(index.contains(r#"href="/RssOnGithub/archive/2025-04.html""#));
     assert!(!index.contains("daily/"));
     assert_ne!(
         first_page_time.to_rfc3339(),
@@ -846,46 +846,55 @@ fn renders_rich_source_catalog_with_empty_sources_and_limits_home_entries() {
     expect_success(&render_rich(temp.path(), &renderer_root));
 
     let catalog = std::fs::read_to_string(temp.path().join("public/sources/index.html")).unwrap();
-    let sample_position = catalog.find("<h2>Sample</h2>").unwrap();
-    let other_position = catalog.find("<h2>Other</h2>").unwrap();
-    let empty_position = catalog.find("<h2>Empty</h2>").unwrap();
+    let sample_position = catalog
+        .find(r#"<p class="source-name"><a href="/RssOnGithub/sources/sample.html">Sample</a></p>"#)
+        .unwrap();
+    let other_position = catalog
+        .find(r#"<p class="source-name"><a href="/RssOnGithub/sources/other.html">Other</a></p>"#)
+        .unwrap();
+    let empty_position = catalog
+        .find(r#"<p class="source-name"><a href="/RssOnGithub/sources/empty.html">Empty</a></p>"#)
+        .unwrap();
     assert!(sample_position < other_position);
     assert!(other_position < empty_position);
     for source_id in ["sample", "other", "empty"] {
-        assert!(catalog.contains(&format!(r#"href="../feeds/{source_id}.xml""#)));
+        assert!(catalog.contains(&format!(r#"href="/RssOnGithub/feeds/{source_id}.xml""#)));
     }
     let sample_section = &catalog[sample_position..other_position];
     let other_section = &catalog[other_position..empty_position];
     let empty_section = &catalog[empty_position..];
-    assert!(sample_section.contains(r#"<p class="count">2 篇</p>"#));
-    assert!(other_section.contains(r#"<p class="count">1 篇</p>"#));
-    assert!(empty_section.contains(r#"<p class="count">0 篇</p>"#));
+    assert!(
+        sample_section.contains("<span>2 篇</span>"),
+        "sample section: {sample_section}"
+    );
+    assert!(other_section.contains("<span>1 篇</span>"));
+    assert!(empty_section.contains("<span>0 篇</span>"));
     assert!(sample_section.contains(&format!(r#"href="{}/page-one""#, server.url)));
     assert!(other_section.contains(&format!(r#"href="{}/articles""#, server.url)));
     assert!(empty_section.contains(&format!(r#"href="{}/unavailable""#, server.url)));
     assert!(other_section.contains(r#"<time datetime="2025-02-03">"#));
     assert!(empty_section.contains("暂无条目"));
     assert!(catalog.contains("暂无条目"));
-    assert!(catalog.contains(r#"href="../rss.xml""#));
-    assert!(catalog.contains(r#"href="../opml.xml""#));
+    assert!(catalog.contains(r#"href="/RssOnGithub/rss.xml""#));
+    assert!(catalog.contains(r#"href="/RssOnGithub/opml.xml""#));
 
     let index = std::fs::read_to_string(temp.path().join("public/index.html")).unwrap();
-    assert!(index.contains(r#"href="sources/""#));
-    assert!(index.contains(r#"href="rss.xml""#));
-    assert!(index.contains(r#"href="opml.xml""#));
+    assert!(index.contains(r#"href="/RssOnGithub/sources/""#));
+    assert!(index.contains(r#"href="/RssOnGithub/rss.xml""#));
+    assert!(index.contains(r#"href="/RssOnGithub/opml.xml""#));
     assert!(!index.contains(r#"href="feeds/sample.xml""#));
     assert!(!index.contains(r#"href="feeds/other.xml""#));
     assert!(!index.contains(r#"href="feeds/empty.xml""#));
     assert!(!index.contains("data-source-filter"));
-    assert!(index.contains("entries/sample/"));
-    assert!(index.contains(r#"href="archive/2025-04.html""#));
+    assert!(index.contains("/entries/sample/"));
+    assert!(index.contains(r#"href="/RssOnGithub/archive/2025-04.html""#));
     assert!(!index.contains("daily/"));
     assert!(temp.path().join("public/daily/2025-04-03.html").is_file());
 }
 
 #[test]
 #[ignore = "requires npm"]
-fn renders_rich_collapsible_searchable_source_selector() {
+fn renders_rich_source_catalog_and_shell_assets() {
     let server = Server::start();
     let temp = tempdir().unwrap();
     configure_many_sources(temp.path(), &server, 12);
@@ -895,60 +904,42 @@ fn renders_rich_collapsible_searchable_source_selector() {
     expect_success(&render_rich(temp.path(), &renderer_root));
 
     let index = std::fs::read_to_string(temp.path().join("public/index.html")).unwrap();
-    assert!(index.contains(r#"<details class="source-selector" data-source-selector>"#));
-    assert!(!index.contains(r#"<details class="source-selector" data-source-selector open>"#));
-    assert_eq!(
-        index.matches(r#"<details class="source-selector""#).count(),
-        1
-    );
-    assert!(index.contains(r#"<summary id="source-selector-summary">"#));
+    assert!(index.contains(r#"<nav class="primary-nav" aria-label="主导航">"#));
     assert!(
-        index.contains(r#"<label class="visually-hidden" for="source-search">查找来源</label>"#)
+        index.contains(r#"<a href="/RssOnGithub/" class="active" aria-current="page">首页</a>"#)
     );
-    assert!(index.contains(
-        r#"<input id="source-search" class="source-search" type="search" autocomplete="off" aria-controls="source-options" aria-describedby="source-selector-count" placeholder="查找来源">"#
-    ));
-    assert!(index.contains(
-        r#"<p id="source-selector-count" class="source-selector-count" aria-live="polite" aria-atomic="true">"#
-    ));
-    assert!(index.contains(r#"<ul id="source-options" class="source-options">"#));
-    assert!(index.contains(r#"id="source-selector-count""#));
-    assert!(index.contains("13 个来源"));
-    assert_eq!(index.matches(r#"class="source-option""#).count(), 13);
-    for number in 1..=12 {
-        let id = format!("source-{number:02}");
-        assert!(index.contains(&format!(r#"href="sources/{id}.html""#)));
-        assert!(index.contains(&format!(r#"data-search="{id} Source {number:02}""#)));
-    }
-    assert!(index.contains(r#"href="sources/empty.html""#));
-    assert!(index.contains(r#"data-search="empty Empty""#));
+    assert!(index.contains(r#"<a href="/RssOnGithub/sources/">来源</a>"#));
+    assert!(index.contains(r#"<a href="/RssOnGithub/archive/">归档</a>"#));
     assert!(temp.path().join("public/sources/source-01.html").is_file());
     assert!(temp.path().join("public/sources/index.html").is_file());
 
     let catalog = std::fs::read_to_string(temp.path().join("public/sources/index.html")).unwrap();
+    assert!(catalog.contains("13 个来源"));
     for number in 1..=12 {
         let id = format!("source-{number:02}");
-        assert!(catalog.contains(&format!(r#"href="../feeds/{id}.xml""#)));
+        assert!(catalog.contains(&format!(r#"href="/RssOnGithub/sources/{id}.html""#)));
+    }
+    assert!(catalog.contains(r#"href="/RssOnGithub/sources/empty.html""#));
+    for number in 1..=12 {
+        let id = format!("source-{number:02}");
+        assert!(catalog.contains(&format!(r#"href="/RssOnGithub/feeds/{id}.xml""#)));
     }
     let entry_path = entry_path_in(&index, "source-01").expect("latest source entry");
     let entry = std::fs::read_to_string(temp.path().join("public").join(&entry_path)).unwrap();
     let source_view =
         std::fs::read_to_string(temp.path().join("public/sources/source-01.html")).unwrap();
-    assert!(source_view.contains(r#"href="../feeds/source-01.xml""#));
+    assert!(source_view.contains(r#"href="/RssOnGithub/feeds/source-01.xml""#));
     assert_eq!(entry.matches("<h1").count(), 1);
     assert!(entry.contains(r#"class="github-corner""#));
 
-    assert!(index.contains("source-option"));
-    assert!(index.contains("ArrowDown"));
-    assert!(index.contains("ArrowUp"));
-    assert!(index.contains("Escape"));
+    assert!(index.contains(r#"id="theme-toggle""#));
     assert!(index.contains(r#"href="/RssOnGithub/assets/"#));
     assert!(index.contains(r#"src="/RssOnGithub/assets/"#));
     assert!(!index.contains(r#"href="/assets/"#));
     assert!(!index.contains(r#"src="/assets/"#));
 
-    assert!(index.contains("entries/source-01/"));
-    assert!(index.contains(r#"href="archive/""#));
+    assert!(index.contains("/entries/source-01/"));
+    assert!(index.contains(r#"href="/RssOnGithub/archive/""#));
     assert!(temp.path().join("public/daily/2025-02-03.html").is_file());
 }
 
@@ -969,21 +960,21 @@ fn renders_rich_entry_title_once_when_source_body_shortens_it() {
     let entry = read_entry_with_title(temp.path(), "sample", "Newest");
     assert!(entry.contains("<p>Full story</p>"));
     assert_eq!(entry.matches("<h1").count(), 1);
-    let reading_nav = entry
-        .find(r#"<nav class="reading-nav""#)
-        .expect("reading nav");
+    let breadcrumb = entry
+        .find(r#"<nav class="breadcrumb" aria-label="当前位置">"#)
+        .expect("breadcrumb");
     let article_body = entry.find(r#"class="article-body""#).expect("article body");
-    assert!(reading_nav < article_body);
-    assert!(entry.contains(r#"href="../../sources/sample.html""#));
-    assert!(entry.contains(r#"href="../../index.html""#));
-    assert_eq!(entry.matches(r#"class="entry-actions""#).count(), 1);
+    assert!(breadcrumb < article_body);
+    assert!(entry.contains(r#"href="/RssOnGithub/sources/sample.html""#));
+    assert_eq!(entry.matches(r#"class="page-actions""#).count(), 1);
+    assert!(!entry.contains(r#"class="reading-nav""#));
     assert_eq!(entry.matches("阅读原文").count(), 1);
-    assert!(!entry.contains(">返回首页</a>"));
+    assert!(!entry.contains(r#"<a href="" title="" rel="noopener noreferrer"></a>"#));
 }
 
 #[test]
 #[ignore = "requires Chrome or Chromium"]
-fn exercises_rich_source_selector_filtering_and_keyboard_navigation() {
+fn preserves_rich_site_controls_after_client_navigation() {
     let server = Server::start();
     let temp = tempdir().unwrap();
     configure_many_sources(temp.path(), &server, 12);
@@ -993,7 +984,12 @@ fn exercises_rich_source_selector_filtering_and_keyboard_navigation() {
     expect_success(&render_rich(temp.path(), &renderer_root));
 
     let chrome = std::env::var_os("RSSONGITHUB_CHROME_PATH").expect("Chrome or Chromium path");
-    let index_url = Url::from_file_path(temp.path().join("public/index.html")).unwrap();
+    let entry_path = entry_path_in(
+        &std::fs::read_to_string(temp.path().join("public/index.html")).unwrap(),
+        "source-01",
+    )
+    .expect("latest source entry");
+    let entry_url = Url::from_file_path(temp.path().join("public").join(entry_path)).unwrap();
     let _browser_guard = BROWSER_LOCK.lock().unwrap();
     tokio::runtime::Runtime::new()
         .unwrap()
@@ -1007,91 +1003,70 @@ fn exercises_rich_source_selector_filtering_and_keyboard_navigation() {
             tokio::spawn(async move {
                 while handler.next().await.is_some_and(|event| event.is_ok()) {}
             });
-            let page = browser.new_page(index_url.as_str()).await.unwrap();
-
-            let open = page
-                .evaluate_expression("document.querySelector('[data-source-selector]').open")
+            let page = browser.new_page(entry_url.as_str()).await.unwrap();
+            page.evaluate_expression("!!document.querySelector('.article-body')")
                 .await
                 .unwrap()
                 .into_value::<bool>()
                 .unwrap();
-            assert!(!open);
 
-            let summary = page.find_element("#source-selector-summary").await.unwrap();
-            summary.click().await.unwrap();
-            let open = page
-                .evaluate_expression("document.querySelector('[data-source-selector]').open")
-                .await
-                .unwrap()
-                .into_value::<bool>()
-                .unwrap();
-            assert!(open);
-
-            let input = page.find_element("#source-search").await.unwrap();
-            input
-                .click()
-                .await
-                .unwrap()
-                .type_str("Source 0")
-                .await
-                .unwrap();
             let result = page
                 .evaluate_expression(
-                    "JSON.stringify({
-                      visible: Array.from(document.querySelectorAll('.source-option')).filter((option) => !option.hidden).length,
-                      count: document.querySelector('#source-selector-count').textContent,
-                    })",
+                    "(() => {
+                      document.querySelector('#theme-toggle')?.click();
+                      window.scrollTo(0, document.body.scrollHeight);
+                      window.dispatchEvent(new Event('scroll'));
+                      return JSON.stringify({
+                        url: location.href,
+                        theme: document.documentElement.classList.contains('theme-dark'),
+                        hasToggle: !!document.querySelector('#theme-toggle'),
+                        hasFooter: !!document.querySelector('.site-footer'),
+                        buttonText: document.querySelector('#theme-toggle')?.textContent,
+                      });
+                    })()",
                 )
                 .await
                 .unwrap()
                 .into_value::<String>()
                 .unwrap();
             let value: serde_json::Value = serde_json::from_str(&result).unwrap();
-            assert_eq!(value["visible"], 9);
-            assert_eq!(value["count"], "9 / 13 个来源");
+            assert!(value["url"].as_str().unwrap().contains("/entries/"));
+            assert_eq!(value["theme"], true);
+            assert_eq!(value["buttonText"], "浅色");
 
-            input.press_key("ArrowDown").await.unwrap();
-            let focused = page
-                .evaluate_expression("document.activeElement?.textContent?.trim() ?? ''")
+            page.evaluate_expression("document.body.style.height = '2000px'")
                 .await
-                .unwrap()
-                .into_value::<String>()
                 .unwrap();
-            assert!(focused.contains("Source 01"));
-
-            input.press_key("ArrowDown").await.unwrap();
-            let focused = page
-                .evaluate_expression("document.activeElement?.textContent?.trim() ?? ''")
+            page.evaluate_expression("window.scrollTo(0, document.body.scrollHeight)")
                 .await
-                .unwrap()
-                .into_value::<String>()
                 .unwrap();
-            assert!(focused.contains("Source 02"));
-
-            input.press_key("ArrowUp").await.unwrap();
-            let focused = page
-                .evaluate_expression("document.activeElement?.textContent?.trim() ?? ''")
-                .await
-                .unwrap()
-                .into_value::<String>()
-                .unwrap();
-            assert!(focused.contains("Source 01"));
-
-            input.press_key("Escape").await.unwrap();
-            let state = page
+            thread::sleep(Duration::from_millis(100));
+            let scroll_state = page
                 .evaluate_expression(
                     "JSON.stringify({
-                      open: document.querySelector('[data-source-selector]').open,
-                      focused: document.activeElement?.id ?? '',
+                      progressWidth: document.querySelector('.progress')?.style.width ?? '',
+                      toTopVisible: document.querySelector('.to-top')?.classList.contains('visible') ?? false,
                     })",
                 )
                 .await
                 .unwrap()
                 .into_value::<String>()
                 .unwrap();
-            let value: serde_json::Value = serde_json::from_str(&state).unwrap();
-            assert_eq!(value["open"], false);
-            assert_eq!(value["focused"], "source-selector-summary");
+            let scroll_value: serde_json::Value = serde_json::from_str(&scroll_state).unwrap();
+            assert!(scroll_value["progressWidth"].as_str().unwrap() != "");
+            assert_eq!(scroll_value["toTopVisible"], true);
+
+            page.evaluate_expression("document.querySelector('.to-top').click()")
+                .await
+                .unwrap();
+            thread::sleep(Duration::from_millis(1200));
+            let scroll_top = page
+                .evaluate_expression("window.scrollY")
+                .await
+                .unwrap()
+                .into_value::<f64>()
+                .unwrap();
+            assert!(scroll_top < 10.0);
         });
 }
 
@@ -1128,29 +1103,32 @@ fn renders_rich_yearly_and_monthly_archives_with_limited_home_summary() {
     let archive_index =
         std::fs::read_to_string(temp.path().join("public/archive/index.html")).unwrap();
     assert!(archive_index.find("2025年").unwrap() < archive_index.find("2024年").unwrap());
-    assert!(archive_index.contains(r#"href="2025.html""#));
-    assert!(archive_index.contains(r#"href="2024.html""#));
-    assert!(archive_index.contains(r#"href="2025-04.html""#));
-    assert!(archive_index.contains(r#"href="2024-12.html""#));
+    assert!(archive_index.contains(r#"href="/RssOnGithub/archive/2025.html""#));
+    assert!(archive_index.contains(r#"href="/RssOnGithub/archive/2024.html""#));
+    assert!(archive_index.contains(r#"href="/RssOnGithub/archive/2025-04.html""#));
+    assert!(archive_index.contains(r#"href="/RssOnGithub/archive/2024-12.html""#));
     let year = std::fs::read_to_string(temp.path().join("public/archive/2025.html")).unwrap();
-    assert!(year.contains(r#"href="2025-04.html""#));
-    assert!(year.contains(r#"href="2025-03.html""#));
+    assert!(year.contains(r#"href="/RssOnGithub/archive/2025-04.html""#));
+    assert!(year.contains(r#"href="/RssOnGithub/archive/2025-03.html""#));
     assert!(temp.path().join("public/archive/2025-03.html").is_file());
     let month = std::fs::read_to_string(temp.path().join("public/archive/2025-04.html")).unwrap();
-    assert!(month.contains(r#"href="../daily/2025-04-01.html""#));
+    assert!(month.contains(r#"href="/RssOnGithub/daily/2025-04-01.html""#));
     let old_month =
         std::fs::read_to_string(temp.path().join("public/archive/2024-12.html")).unwrap();
-    assert!(old_month.contains(r#"href="../daily/2024-12-01.html""#));
+    assert!(old_month.contains(r#"href="/RssOnGithub/daily/2024-12-01.html""#));
     assert!(temp.path().join("public/daily/2024-12-01.html").is_file());
     assert!(temp.path().join("public/archive/2024-11.html").is_file());
 
     let index = std::fs::read_to_string(temp.path().join("public/index.html")).unwrap();
-    assert!(index.contains(r#"href="archive/""#));
+    assert!(index.contains(r#"href="/RssOnGithub/archive/""#));
     assert!(!index.contains("archive-days"));
-    assert_eq!(index.matches(r#"<ul class="archive-summary">"#).count(), 1);
-    assert_eq!(index.matches(r#"href="archive/202"#).count(), 3);
-    assert_eq!(index.matches(r#"href="archive/""#).count(), 1);
-    assert!(index.contains("entries/sample/"));
+    assert_eq!(index.matches(r#"<ol class="time-list">"#).count(), 1);
+    assert_eq!(
+        index.matches(r#"href="/RssOnGithub/archive/202"#).count(),
+        4
+    );
+    assert_eq!(index.matches(r#"href="/RssOnGithub/archive/""#).count(), 1);
+    assert!(index.contains("/entries/sample/"));
     assert!(!index.contains("daily/"));
 }
 
@@ -1166,32 +1144,37 @@ fn renders_rich_source_reading_views_and_monthly_archives() {
     expect_success(&render_rich(temp.path(), &renderer_root));
 
     let catalog = std::fs::read_to_string(temp.path().join("public/sources/index.html")).unwrap();
-    assert!(catalog.contains(r#"href="sample.html""#));
-    assert!(catalog.contains(r#"href="other.html""#));
-    assert!(catalog.contains(r#"href="empty.html""#));
+    assert!(catalog.contains(r#"href="/RssOnGithub/sources/sample.html""#));
+    assert!(catalog.contains(r#"href="/RssOnGithub/sources/other.html""#));
+    assert!(catalog.contains(r#"href="/RssOnGithub/sources/empty.html""#));
 
     for source_id in ["sample", "other"] {
         let view =
             std::fs::read_to_string(temp.path().join(format!("public/sources/{source_id}.html")))
                 .unwrap();
-        assert!(view.contains(&format!(r#"href="../feeds/{source_id}.xml""#)));
+        assert!(view.contains(&format!(r#"href="/RssOnGithub/feeds/{source_id}.xml""#)));
         assert!(view.contains(&format!(r#"href="{}/dated-page-one""#, server.url)));
-        assert!(view.contains(r#"href="index.html""#));
+        assert!(view.contains(r#"<nav class="breadcrumb""#));
         assert!(
-            view.contains(&format!(r#"href="{source_id}/archive/2025-04.html""#)),
+            view.contains(&format!(
+                r#"href="/RssOnGithub/sources/{source_id}/archive/2025-04.html""#
+            )),
             "{view}"
         );
         assert!(view.contains("Newest"));
         assert!(view.contains("Older"));
         assert!(view.contains("2 篇"));
         assert!(view.contains("Brief description"));
-        assert_eq!(view.matches(&format!("entries/{source_id}/")).count(), 2);
+        assert_eq!(view.matches(&format!("/entries/{source_id}/")).count(), 2);
         let other_source = if source_id == "sample" {
             "other"
         } else {
             "sample"
         };
-        assert_eq!(view.matches(&format!("entries/{other_source}/")).count(), 0);
+        assert_eq!(
+            view.matches(&format!("/entries/{other_source}/")).count(),
+            0
+        );
         let newest_position = view.find("Newest").unwrap();
         let older_position = view.find("Older").unwrap();
         assert!(newest_position < older_position);
@@ -1200,21 +1183,22 @@ fn renders_rich_source_reading_views_and_monthly_archives() {
             .path()
             .join(format!("public/sources/{source_id}/archive/2025-04.html"));
         let month_view = std::fs::read_to_string(archive_path).unwrap();
-        assert!(month_view.contains(&format!(r#"href="../../{source_id}.html""#)));
-        assert!(month_view.contains(r#"href="../../index.html""#));
-        assert!(month_view.contains(r#"href="../../../daily/2025-04-03.html""#));
-        assert!(month_view.contains(r#"href="../../../daily/2025-04-02.html""#));
+        assert!(month_view.contains(&format!(r#"href="/RssOnGithub/sources/{source_id}.html""#)));
+        assert!(month_view.contains(r#"<time datetime="2025-04-03">2025-04-03</time>"#));
+        assert!(month_view.contains(r#"<time datetime="2025-04-02">2025-04-02</time>"#));
         assert!(month_view.contains("Newest"));
         assert!(month_view.contains("Older"));
         assert!(!month_view.contains("Brief description"));
         assert!(!month_view.contains(r#"class="excerpt""#));
         assert_eq!(
-            month_view.matches(&format!("entries/{source_id}/")).count(),
+            month_view
+                .matches(&format!("/entries/{source_id}/"))
+                .count(),
             2
         );
         assert_eq!(
             month_view
-                .matches(&format!("entries/{other_source}/"))
+                .matches(&format!("/entries/{other_source}/"))
                 .count(),
             0
         );
@@ -1223,9 +1207,8 @@ fn renders_rich_source_reading_views_and_monthly_archives() {
     let empty = std::fs::read_to_string(temp.path().join("public/sources/empty.html")).unwrap();
     assert!(empty.contains("0 篇"));
     assert!(empty.contains("暂无条目"));
-    assert!(empty.contains(r#"href="../feeds/empty.xml""#));
-    assert!(!empty.contains("entries/"));
-    assert!(!empty.contains("archive/"));
+    assert!(empty.contains(r#"href="/RssOnGithub/feeds/empty.xml""#));
+    assert!(!empty.contains("/entries/"));
 }
 
 #[test]
@@ -1564,6 +1547,7 @@ impl Drop for Server {
 }
 
 fn serve(mut stream: TcpStream) -> std::io::Result<()> {
+    stream.set_nonblocking(false)?;
     stream.set_read_timeout(Some(Duration::from_secs(1)))?;
     let mut request = String::new();
     let mut reader = BufReader::new(&stream);

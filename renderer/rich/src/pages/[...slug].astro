@@ -3,6 +3,7 @@ import Site from '../layouts/Site.astro';
 import model from '../data/site-model.json';
 import { monthSlug } from '../lib/archive';
 import { escapeHtml, removeDuplicateTitleHeading } from '../lib/html';
+import { entryCard, pageHeader, siteHref } from '../lib/markup';
 import {
   sourceArchiveMonths,
   sourceMonthEntries,
@@ -10,6 +11,10 @@ import {
 } from '../lib/source';
 
 const sourceTitle = new Map(model.sources.map((source) => [source.id, source.title]));
+const listActions = [
+  { label: '全部 RSS', href: 'rss.xml' },
+  { label: 'OPML 导入', href: 'opml.xml', download: 'opml.xml' },
+];
 const findEntry = (reference: { source_id: string; entry_id: string }) => model.entries.find(
   (entry) => entry.source_id === reference.source_id && entry.entry_id === reference.entry_id,
 );
@@ -50,38 +55,42 @@ let title: string;
 if (kind === 'source') {
   const entries = model.entries.filter((item) => item.source_id === source.id);
   const months = sourceArchiveMonths(model.entries, source.id);
+  const monthsWithEntries = months.map((month) => ({
+    ...month,
+    entries: sourceMonthEntries(model.entries, month.year, month.month, source.id)
+      .flatMap(({ entries }) => entries),
+  }));
   title = source.title;
   body = `
-    <div class="shell"><section class="source-page">
-      <header class="page-head">
-        <p class="meta"><a href="index.html">来源目录</a></p>
-        <h1>${escapeHtml(source.title)}</h1>
-        <p class="count">${entries.length} 篇</p>
-        <nav class="rss-links" aria-label="${escapeHtml(source.title)} 订阅">
-          <a href="../feeds/${escapeHtml(source.id)}.xml">RSS</a>
-          <a href="${escapeHtml(source.url)}" rel="noopener noreferrer">原文站点</a>
-        </nav>
-      </header>
+    <div class="shell"><section class="source-view">
+      ${pageHeader({
+        title: source.title,
+        count: entries.length,
+        actions: [
+          { label: 'RSS', href: `feeds/${source.id}.xml` },
+          { label: '原文站点', href: source.url, external: true },
+        ],
+      })}
       ${months.length ? `
-        <nav class="source-months" aria-label="月度归档">
+        <nav class="month-list" aria-label="月度归档">
           <ol>
             ${months.map(({ year, month }) => `
-              <li><a href="${escapeHtml(source.id)}/archive/${monthSlug(year, month)}.html"><time datetime="${monthSlug(year, month)}">${year}年${month}月</time><span>${sourceMonthEntryCount(model.entries, year, month, source.id)} 篇</span></a></li>
+              <li><a href="${siteHref(`sources/${source.id}/archive/${monthSlug(year, month)}.html`)}"><time datetime="${monthSlug(year, month)}">${year}年${month}月</time><span>${sourceMonthEntryCount(model.entries, year, month, source.id)} 篇</span></a></li>
             `).join('')}
           </ol>
         </nav>
       ` : ''}
-      ${entries.length ? `
-        <div class="card-grid">
-          ${entries.map((item) => `
-            <article class="card" data-source="${escapeHtml(item.source_id)}">
-              <p class="meta"><span>${escapeHtml(sourceTitle.get(item.source_id))}</span><time datetime="${item.archive_date}">${item.archive_date}</time></p>
-              <h2><a href="../entries/${escapeHtml(item.source_id)}/${escapeHtml(item.entry_id)}.html">${escapeHtml(item.title)}</a></h2>
-              <div class="excerpt">${item.summary_html ?? ''}</div>
-            </article>
-          `).join('')}
-        </div>
-      ` : '<p class="empty">暂无条目</p>'}
+      ${monthsWithEntries.length ? monthsWithEntries.map(({ year, month, entries }) => `
+        <section class="month-group" aria-labelledby="source-${escapeHtml(source.id)}-${monthSlug(year, month)}">
+          <div class="section-heading">
+            <h2 id="source-${escapeHtml(source.id)}-${monthSlug(year, month)}"><time datetime="${monthSlug(year, month)}">${year}年${month}月</time></h2>
+            <a class="section-link" href="${siteHref(`sources/${source.id}/archive/${monthSlug(year, month)}.html`)}">月度归档</a>
+          </div>
+          <div class="card-grid">
+            ${entries.map((item) => entryCard(item, sourceTitle.get(item.source_id) ?? '')).join('')}
+          </div>
+        </section>
+      `).join('') : '<p class="empty">暂无条目</p>'}
     </section></div>
   `;
 } else if (kind === 'source-month') {
@@ -89,22 +98,21 @@ if (kind === 'source') {
   const entryCount = sourceMonthEntryCount(model.entries, year, month, source.id);
   title = `${source.title} ${year}年${month}月归档`;
   body = `
-    <div class="shell"><section class="source-page">
-      <header class="page-head">
-        <p class="meta"><a href="../../${escapeHtml(source.id)}.html">${escapeHtml(source.title)}</a><a href="../../index.html">来源目录</a></p>
-        <h1><time datetime="${monthSlug(year, month)}">${year}年${month}月</time></h1>
-        <p class="count">${entryCount} 篇</p>
-      </header>
+    <div class="shell"><section class="source-month-view">
+      ${pageHeader({
+        title: `${year}年${month}月`,
+        description: source.title,
+        count: entryCount,
+      })}
       <div class="source-days">
         ${days.map(({ date, entries }) => `
-          <section class="source-day">
-            <h2><a href="../../../daily/${date}.html"><time datetime="${date}">${date}</time></a></h2>
+          <section class="day-group">
+            <div class="section-heading">
+              <h2><time datetime="${date}">${date}</time></h2>
+            </div>
             <div class="card-grid">
               ${entries.map((item) => `
-                <article class="card" data-source="${escapeHtml(item.source_id)}">
-                  <p class="meta"><span>${escapeHtml(sourceTitle.get(item.source_id))}</span><time datetime="${item.archive_date}">${item.archive_date}</time></p>
-                  <h3><a href="../../../entries/${escapeHtml(item.source_id)}/${escapeHtml(item.entry_id)}.html">${escapeHtml(item.title)}</a></h3>
-                </article>
+                ${entryCard(item, sourceTitle.get(item.source_id) ?? '', { compact: true, showSummary: false })}
               `).join('')}
             </div>
           </section>
@@ -116,18 +124,13 @@ if (kind === 'source') {
   const contentHtml = removeDuplicateTitleHeading(entry.content_html ?? '', entry.title);
   title = entry.title;
   body = `
-    <nav class="reading-nav" aria-label="阅读导航">
-      <div class="reading-nav-group">
-        <a class="reading-back" href="../../sources/${escapeHtml(entry.source_id)}.html">返回 ${escapeHtml(sourceTitle.get(entry.source_id))}</a>
-        <a class="reading-home" href="../../index.html">首页</a>
-      </div>
-    </nav>
-    <div class="shell"><article class="entry">
-      <header><p class="meta"><span>${escapeHtml(sourceTitle.get(entry.source_id))}</span><time datetime="${entry.archive_date}">${entry.archive_date}</time></p><h1>${escapeHtml(entry.title)}</h1></header>
+    <div class="reading-shell"><article class="entry">
+      <p class="entry-meta"><span>${escapeHtml(sourceTitle.get(entry.source_id))}</span><time datetime="${entry.archive_date}">${entry.archive_date}</time></p>
+      <h1>${escapeHtml(entry.title)}</h1>
       ${entry.summary_html ?? ''}
       <div class="article-body">${contentHtml}</div>
-      <nav class="entry-actions" aria-label="条目操作">
-        <a class="original" href="${escapeHtml(entry.url)}" rel="noopener noreferrer">阅读原文</a>
+      <nav class="page-actions" aria-label="条目操作">
+        <a class="action primary" href="${escapeHtml(entry.url)}" rel="noopener noreferrer">阅读原文</a>
       </nav>
     </article></div>
   `;
@@ -135,20 +138,32 @@ if (kind === 'source') {
   const entries = day.entry_refs.map(findEntry).filter(Boolean);
   title = day.date;
   body = `
-    <div class="shell"><section class="index">
-      <header><p class="meta"><a href="../index.html">全部日期</a></p><h1>${day.date}</h1><p class="meta">${day.count} 篇</p></header>
+    <div class="shell"><section class="daily-view">
+      ${pageHeader({
+        title: day.date,
+        count: day.count,
+      })}
       <div class="card-grid">
-        ${entries.map((item) => `
-          <article class="card" data-source="${item.source_id}">
-            <p class="meta"><span>${escapeHtml(sourceTitle.get(item.source_id))}</span><time datetime="${item.archive_date}">${item.archive_date}</time></p>
-            <h2><a href="../entries/${escapeHtml(item.source_id)}/${escapeHtml(item.entry_id)}.html">${escapeHtml(item.title)}</a></h2>
-            <div class="excerpt">${item.summary_html ?? ''}</div>
-          </article>
-        `).join('')}
+        ${entries.map((item) => entryCard(item, sourceTitle.get(item.source_id) ?? '')).join('')}
       </div>
     </section></div>
   `;
 }
 ---
 
-<Site title={title} base="" body={body} />
+<Site
+  title={title}
+  body={body}
+  section={kind === 'entry' || kind === 'source' || kind === 'source-month' ? 'sources' : 'archive'}
+  breadcrumbs={
+    kind === 'entry' ? [{ label: sourceTitle.get(entry.source_id) ?? '', href: `sources/${entry.source_id}.html` }]
+      : kind === 'source' ? [{ label: source.title }]
+      : kind === 'source-month' ? [
+          { label: source.title, href: `sources/${source.id}.html` },
+          { label: `${year}年${month}月` },
+        ]
+      : kind === 'date' ? [{ label: '归档', href: 'archive/' }, { label: day.date }]
+      : []
+  }
+  actions={kind === 'entry' ? [] : listActions}
+/>
