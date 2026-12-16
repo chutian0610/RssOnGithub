@@ -1,0 +1,34 @@
+renderer/rich/src/pages/index.astro
+  s_dcc5e1656b1ca8::t_d0718e5ff49904 5-6,16-25,28-39,41-82
+  s_dcc5e1656b1ca8::t_0ec33374181039 40
+renderer/rich/src/lib/markup.ts
+  s_dcc5e1656b1ca8::t_7eed5217c35525 20-24,67,70,72,74-77,80-81,83
+renderer/rich/src/styles/global.css
+  s_dcc5e1656b1ca8::t_a8589ca575d5f4 263,272,274-276,279-280,283-289,292-305,307-345,347,351-359,362-386,391-392,396-397,403,411,416-438,440-442
+  s_dcc5e1656b1ca8::t_0ec33374181039 858-868
+  s_dcc5e1656b1ca8::t_6be1b6610e2319 869
+renderer/rich/src/pages/archive/[...slug].astro
+  s_dcc5e1656b1ca8::t_c19cdcd51b692b 5,76-77
+renderer/rich/src/pages/[...slug].astro
+  s_dcc5e1656b1ca8::t_65e8cda806fc68 6,60,88,90-96,119,121,152-153
+  s_dcc5e1656b1ca8::t_0ec33374181039 134,136
+  s_dcc5e1656b1ca8::t_5b5458380c495a 82,89
+tests/cli.rs
+  s_dcc5e1656b1ca8::t_f9e0b46d3d25ae 1063-1065
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "b421d958115db6874efa8f8dc220cfab8525a3fd",
+  "prompts": {},
+  "sessions": {
+    "s_dcc5e1656b1ca8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27e20-3f04-7b80-be7f-f82bee910a1d",
+        "model": "zcode/GLM-5.3-Flash"
+      },
+      "human_author": "victorchu <victorchu0610@outlook.com>"
+    }
+  }
+}
