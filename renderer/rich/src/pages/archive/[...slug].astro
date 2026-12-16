@@ -2,7 +2,7 @@
 import Site from '../../layouts/Site.astro';
 import model from '../../data/site-model.json';
 import { entryCount, monthSlug, type ArchivePageProps } from '../../lib/archive';
-import { entryCard, pageHeader, siteHref } from '../../lib/markup';
+import { pageHeader, readingEntry, siteHref } from '../../lib/markup';
 
 export function getStaticPaths() {
   return model.archive.flatMap((archiveYear) => [
@@ -73,8 +73,8 @@ if (props.kind === 'year') {
         count: entryCount([month]),
       })}
       ${entries.length ? `
-        <div class="card-grid">
-          ${entries.map((entry) => entryCard(entry, sourceTitle.get(entry.source_id) ?? '')).join('')}
+        <div class="reading-list">
+          ${entries.map((entry) => readingEntry(entry, sourceTitle.get(entry.source_id) ?? '')).join('')}
         </div>
       ` : '<p class="empty">暂无条目</p>'}
     </section></div>

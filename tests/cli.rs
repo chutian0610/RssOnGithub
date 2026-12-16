@@ -1060,6 +1060,9 @@ fn renders_rich_source_catalog_with_empty_sources_and_limits_home_entries() {
 
     let index = std::fs::read_to_string(temp.path().join("public/index.html")).unwrap();
     assert!(index.contains(r#"href="/RssOnGithub/sources/""#));
+    assert!(index.contains(r#"<div class="home-layout">"#));
+    assert!(index.contains(r#"class="date-group""#));
+    assert!(index.contains(r#"class="reading-list""#));
     assert!(index.contains(r#"href="/RssOnGithub/rss.xml""#));
     assert!(index.contains(r#"href="/RssOnGithub/opml.xml""#));
     assert!(!index.contains(r#"href="feeds/sample.xml""#));

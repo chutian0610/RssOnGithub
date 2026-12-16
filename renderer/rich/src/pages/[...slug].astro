@@ -3,7 +3,7 @@ import Site from '../layouts/Site.astro';
 import model from '../data/site-model.json';
 import { monthSlug } from '../lib/archive';
 import { escapeHtml, removeDuplicateTitleHeading } from '../lib/html';
-import { entryCard, pageHeader, siteHref } from '../lib/markup';
+import { pageHeader, readingEntry, siteHref } from '../lib/markup';
 import {
   sourceArchiveMonths,
   sourceMonthEntries,
@@ -57,8 +57,7 @@ if (kind === 'source') {
   const months = sourceArchiveMonths(model.entries, source.id);
   const monthsWithEntries = months.map((month) => ({
     ...month,
-    entries: sourceMonthEntries(model.entries, month.year, month.month, source.id)
-      .flatMap(({ entries }) => entries),
+    days: sourceMonthEntries(model.entries, month.year, month.month, source.id),
   }));
   title = source.title;
   body = `
@@ -80,14 +79,21 @@ if (kind === 'source') {
           </ol>
         </nav>
       ` : ''}
-      ${monthsWithEntries.length ? monthsWithEntries.map(({ year, month, entries }) => `
+      ${monthsWithEntries.length ? monthsWithEntries.map(({ year, month, days }) => `
         <section class="month-group" aria-labelledby="source-${escapeHtml(source.id)}-${monthSlug(year, month)}">
           <div class="section-heading">
             <h2 id="source-${escapeHtml(source.id)}-${monthSlug(year, month)}"><time datetime="${monthSlug(year, month)}">${year}年${month}月</time></h2>
             <a class="section-link" href="${siteHref(`sources/${source.id}/archive/${monthSlug(year, month)}.html`)}">月度归档</a>
           </div>
-          <div class="card-grid">
-            ${entries.map((item) => entryCard(item, sourceTitle.get(item.source_id) ?? '')).join('')}
+        <div class="reading-days">
+            ${days.map(({ date, entries }) => `
+              <section class="day-chapter">
+                <h3><time datetime="${date}">${date}</time></h3>
+                <div class="reading-list compact">
+                  ${entries.map((item) => readingEntry(item, sourceTitle.get(item.source_id) ?? '', { showSource: false, showDate: false })).join('')}
+                </div>
+              </section>
+            `).join('')}
           </div>
         </section>
       `).join('') : '<p class="empty">暂无条目</p>'}
@@ -110,9 +116,9 @@ if (kind === 'source') {
             <div class="section-heading">
               <h2><time datetime="${date}">${date}</time></h2>
             </div>
-            <div class="card-grid">
+            <div class="reading-list compact">
               ${entries.map((item) => `
-                ${entryCard(item, sourceTitle.get(item.source_id) ?? '', { compact: true, showSummary: false })}
+                ${readingEntry(item, sourceTitle.get(item.source_id) ?? '', { showSource: false, showDate: false, showSummary: false })}
               `).join('')}
             </div>
           </section>
@@ -125,9 +131,9 @@ if (kind === 'source') {
   title = entry.title;
   body = `
     <div class="reading-shell"><article class="entry">
-      <p class="entry-meta"><span>${escapeHtml(sourceTitle.get(entry.source_id))}</span><time datetime="${entry.archive_date}">${entry.archive_date}</time></p>
+      <p class="reading-meta"><span>${escapeHtml(sourceTitle.get(entry.source_id))}</span><time datetime="${entry.archive_date}">${entry.archive_date}</time></p>
       <h1>${escapeHtml(entry.title)}</h1>
-      ${entry.summary_html ?? ''}
+      ${entry.summary_html ? `<div class="reading-summary">${entry.summary_html}</div>` : ''}
       <div class="article-body">${contentHtml}</div>
       <nav class="page-actions" aria-label="条目操作">
         <a class="action primary" href="${escapeHtml(entry.url)}" rel="noopener noreferrer">阅读原文</a>
@@ -143,8 +149,8 @@ if (kind === 'source') {
         title: day.date,
         count: day.count,
       })}
-      <div class="card-grid">
-        ${entries.map((item) => entryCard(item, sourceTitle.get(item.source_id) ?? '')).join('')}
+      <div class="reading-list">
+        ${entries.map((item) => readingEntry(item, sourceTitle.get(item.source_id) ?? '', { showDate: false })).join('')}
       </div>
     </section></div>
   `;

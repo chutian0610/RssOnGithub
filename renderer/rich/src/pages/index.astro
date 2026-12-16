@@ -2,7 +2,8 @@
 import Site from '../layouts/Site.astro';
 import model from '../data/site-model.json';
 import { entryCount, monthSlug } from '../lib/archive';
-import { entryCard, pageHeader, siteHref } from '../lib/markup';
+import { displayDate, pageHeader, readingEntry, siteHref } from '../lib/markup';
+import { sourceEntries } from '../lib/source';
 
 const sourceTitle = new Map(model.sources.map((source) => [source.id, source.title]));
 const listActions = [
@@ -12,43 +13,73 @@ const listActions = [
 const latest = model.latest
   .map((reference) => model.entries.find((entry) => entry.source_id === reference.source_id && entry.entry_id === reference.entry_id))
   .filter((entry) => entry !== undefined);
+const latestByDate = [...new Set(latest.map((entry) => entry.archive_date))].map((date) => ({
+  date,
+  entries: latest.filter((entry) => entry.archive_date === date),
+}));
+const sourceCounts = new Map(
+  model.sources.map((source) => [
+    source.id,
+    sourceEntries(model.entries, source.id).length,
+  ]),
+);
 const body = `
   <div class="shell">
-    <section class="home-view" aria-labelledby="home-heading">
-      ${pageHeader({
-        headingId: 'home',
-        title: '每日阅读',
-        description: '每天收录可订阅的技术写作',
-        count: latest.length,
-        actions: [
-          { label: '来源目录', href: 'sources/' },
-        ],
-      })}
-      ${latest.length ? `
-        <div class="card-grid">
-          ${latest.map((entry) => entryCard(entry, sourceTitle.get(entry.source_id) ?? '')).join('')}
-        </div>
-      ` : '<p class="empty">暂无条目</p>'}
-    </section>
-    <section class="archive-preview" aria-labelledby="archive-preview-heading">
-      <div class="section-heading">
-        <h2 id="archive-preview-heading">近期归档</h2>
-        <a class="section-link" href="archive/">完整归档</a>
-      </div>
-      <ol class="time-list">
-        ${model.archive
-          .flatMap((year) => year.months.map((month) => ({ year, month })))
-          .slice(0, 4)
-          .map(({ year, month }) => `
-            <li>
-              <a href="${siteHref(`archive/${monthSlug(year.year, month.month)}.html`)}">
-                <time datetime="${monthSlug(year.year, month.month)}">${year.year}年${month.month}月</time>
-                <span>${entryCount([month])} 篇</span>
-              </a>
-            </li>
-          `).join('')}
-      </ol>
-    </section>
+    <div class="home-layout">
+      <section class="home-view" aria-labelledby="home-heading">
+        ${pageHeader({
+          headingId: 'home',
+          title: '每日阅读',
+          description: '每天收录可订阅的技术写作',
+          count: latest.length,
+        })}
+        ${latestByDate.length ? latestByDate.map(({ date, entries }) => `
+          <section class="date-group" aria-labelledby="date-${date}">
+            <h2 id="date-${date}"><time datetime="${date}">${displayDate(date)}</time><span>${entries.length} 篇</span></h2>
+            <div class="reading-list">
+              ${entries.map((entry) => readingEntry(entry, sourceTitle.get(entry.source_id) ?? '', { showDate: false })).join('')}
+            </div>
+          </section>
+        `).join('') : '<p class="empty">暂无条目</p>'}
+      </section>
+      <aside class="site-rail" aria-label="来源与归档导航">
+        <section aria-labelledby="home-sources-heading">
+          <div class="section-heading">
+            <h2 id="home-sources-heading">来源</h2>
+            <a class="section-link" href="sources/">目录</a>
+          </div>
+          <ol class="rail-list">
+            ${model.sources.map((source) => `
+              <li>
+                <a href="${siteHref(`sources/${source.id}.html`)}">
+                  <span>${source.title}</span>
+                  <span>${sourceCounts.get(source.id) ?? 0} 篇</span>
+                </a>
+              </li>
+            `).join('')}
+          </ol>
+        </section>
+        <section class="archive-preview" aria-labelledby="archive-preview-heading">
+          <div class="section-heading">
+            <h2 id="archive-preview-heading">近期归档</h2>
+            <a class="section-link" href="archive/">完整</a>
+          </div>
+          <ol class="time-list">
+            ${model.archive
+              .flatMap((year) => year.months.map((month) => ({ year, month })))
+              .slice(0, 4)
+              .map(({ year, month }) => `
+                <li>
+                  <a href="${siteHref(`archive/${monthSlug(year.year, month.month)}.html`)}">
+                    <time datetime="${monthSlug(year.year, month.month)}">${year.year}年${month.month}月</time>
+                    <span>${entryCount([month])} 篇</span>
+                  </a>
+                </li>
+              `).join('')}
+          </ol>
+        </section>
+      </aside>
+    </div>
   </div>
 `;
 ---

@@ -260,9 +260,7 @@ main {
 }
 
 .archive-preview {
-  margin-top: 3rem;
-  padding-top: 2rem;
-  border-top: 1px solid var(--rule);
+  margin: 0;
 }
 
 .archive-preview .section-heading {
@@ -271,57 +269,138 @@ main {
   padding-bottom: 0;
 }
 
-.card-grid {
+.home-layout {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
-  gap: 1.1rem;
+  grid-template-columns: minmax(0, 1fr) 17rem;
+  gap: 2.5rem;
+  align-items: start;
 }
 
-.entry-card {
-  height: 100%;
-  padding: 1.25rem;
-  border: 1px solid var(--rule);
-  border-radius: 0.9rem;
-  background: var(--surface);
-  box-shadow: var(--shadow);
+.home-view {
+  min-width: 0;
 }
 
-.entry-card.compact {
-  padding: 1rem 1.1rem;
-  box-shadow: none;
+.site-rail {
+  position: sticky;
+  top: 4.6rem;
+  display: grid;
+  gap: 1.8rem;
+  padding-left: 1.6rem;
+  border-left: 1px solid var(--rule);
 }
 
-.entry-card h2 {
-  margin: 0.55rem 0 0;
+.rail-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rail-list a,
+.time-list a {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.6rem 0.15rem;
+  border-bottom: 1px solid var(--hairline);
+  color: var(--ink);
+  font-size: 0.9rem;
+  text-decoration: none;
+}
+
+.rail-list li:last-child a,
+.time-list li:last-child a {
+  border-bottom: 0;
+}
+
+.rail-list span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.rail-list span:last-child,
+.time-list span {
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.rail-list a:hover,
+.rail-list a:focus-visible {
+  color: var(--accent);
+}
+
+.date-group + .date-group {
+  margin-top: 2.4rem;
+}
+
+.date-group h2 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0 0 0.5rem;
+  padding-bottom: 0.55rem;
+  border-bottom: 1px solid var(--rule);
+  color: var(--date);
+  font-family: var(--display);
+  font-size: 1.28rem;
+  font-weight: 650;
+}
+
+.date-group h2 span {
+  color: var(--muted);
+  font-family: var(--font);
+  font-size: 0.82rem;
+  font-weight: 400;
+}
+
+.reading-list {
+  display: grid;
+}
+
+.reading-entry {
+  padding: 1.15rem 0;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.reading-list .reading-entry:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.reading-entry.compact,
+.reading-list.compact .reading-entry {
+  padding: 0.9rem 0;
+}
+
+.reading-entry h2 {
+  margin: 0.4rem 0 0;
   color: var(--ink);
   font-family: var(--display);
-  font-size: 1.18rem;
+  font-size: clamp(1.15rem, 2.4vw, 1.42rem);
   font-weight: 650;
   line-height: 1.32;
 }
 
-.entry-card.compact h2 {
-  font-size: 1.02rem;
-}
-
-.entry-card h2 a {
+.reading-entry h2 a {
   color: inherit;
   text-decoration: none;
 }
 
-.entry-card h2 a:hover,
-.entry-card h2 a:focus-visible {
+.reading-entry h2 a:hover,
+.reading-entry h2 a:focus-visible {
   color: var(--accent);
 }
 
-.entry-meta,
-.entry-summary,
+.reading-meta,
+.reading-summary,
 .source-summary,
 .page-summary {
   color: var(--muted);
 }
 
-.entry-meta {
+.reading-meta {
   display: flex;
   align-items: center;
   gap: 0.55rem;
@@ -329,14 +408,38 @@ main {
   font-size: 0.85rem;
 }
 
-.entry-meta span:first-child {
+.reading-meta span:first-child {
   color: var(--accent);
   font-weight: 650;
 }
 
-.entry-summary {
+.reading-summary {
+  margin: 0.7rem 0 0;
+  font-size: 0.95rem;
+  line-height: 1.68;
+}
+
+.reading-summary > :first-child {
+  margin-top: 0;
+}
+
+.reading-summary > :last-child {
+  margin-bottom: 0;
+}
+
+.reading-days {
+  display: grid;
+}
+
+.day-chapter + .day-chapter {
+  margin-top: 1.9rem;
+}
+
+.day-chapter h3 {
   margin: 0.75rem 0 0;
-  font-size: 0.92rem;
+  color: var(--muted);
+  font-size: 0.94rem;
+  font-weight: 650;
 }
 
 .month-list ol,
@@ -750,6 +853,18 @@ button:focus-visible {
     align-items: flex-start;
     flex-direction: column;
     gap: 0.9rem;
+  }
+
+  .home-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .site-rail {
+    position: static;
+    margin-top: 2rem;
+    padding: 1.8rem 0 0;
+    border-top: 1px solid var(--rule);
+    border-left: 0;
   }
 
   .github-corner {

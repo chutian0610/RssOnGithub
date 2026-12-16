@@ -17,6 +17,11 @@ export function siteHref(href: string): string {
   return `${baseUrl}/${href.replace(/^\//, '')}`;
 }
 
+export function displayDate(value: string): string {
+  const [year, month, day] = value.split('-').map(Number);
+  return `${year}年${month}月${day}日`;
+}
+
 export function pageHeader(options: {
   title: string;
   description?: string;
@@ -59,23 +64,23 @@ export function pageHeader(options: {
     </header>
   `;
 }
-
-export function entryCard(
+export function readingEntry(
   entry: SiteModelEntry,
   sourceTitle: string,
-  options: { compact?: boolean; showSummary?: boolean } = {},
+  options: { showSource?: boolean; showDate?: boolean; showSummary?: boolean } = {},
 ): string {
-  const { compact = false, showSummary = true } = options;
+  const { showSource = true, showDate = true, showSummary = true } = options;
   const href = siteHref(`entries/${entry.source_id}/${entry.entry_id}.html`);
+  const meta = [
+    showSource ? `<span>${escapeHtml(sourceTitle)}</span>` : '',
+    showDate ? `<time datetime="${escapeHtml(entry.archive_date)}">${escapeHtml(entry.archive_date)}</time>` : '',
+  ].filter(Boolean);
 
   return `
-    <article class="entry-card${compact ? ' compact' : ''}">
-      <p class="entry-meta">
-        <span>${escapeHtml(sourceTitle)}</span>
-        <time datetime="${escapeHtml(entry.archive_date)}">${escapeHtml(entry.archive_date)}</time>
-      </p>
+    <article class="reading-entry">
+      ${meta.length ? `<p class="reading-meta">${meta.join('<span class="summary-separator" aria-hidden="true"></span>')}</p>` : ''}
       <h2><a href="${escapeHtml(href)}">${escapeHtml(entry.title)}</a></h2>
-      ${showSummary && entry.summary_html ? `<div class="entry-summary">${entry.summary_html}</div>` : ''}
+      ${showSummary && entry.summary_html ? `<div class="reading-summary">${entry.summary_html}</div>` : ''}
     </article>
   `;
 }
