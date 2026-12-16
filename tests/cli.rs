@@ -969,6 +969,16 @@ fn renders_rich_entry_title_once_when_source_body_shortens_it() {
     let entry = read_entry_with_title(temp.path(), "sample", "Newest");
     assert!(entry.contains("<p>Full story</p>"));
     assert_eq!(entry.matches("<h1").count(), 1);
+    let reading_nav = entry
+        .find(r#"<nav class="reading-nav""#)
+        .expect("reading nav");
+    let article_body = entry.find(r#"class="article-body""#).expect("article body");
+    assert!(reading_nav < article_body);
+    assert!(entry.contains(r#"href="../../sources/sample.html""#));
+    assert!(entry.contains(r#"href="../../index.html""#));
+    assert_eq!(entry.matches(r#"class="entry-actions""#).count(), 1);
+    assert_eq!(entry.matches("阅读原文").count(), 1);
+    assert!(!entry.contains(">返回首页</a>"));
 }
 
 #[test]

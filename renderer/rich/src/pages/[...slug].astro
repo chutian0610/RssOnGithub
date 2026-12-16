@@ -116,14 +116,18 @@ if (kind === 'source') {
   const contentHtml = removeDuplicateTitleHeading(entry.content_html ?? '', entry.title);
   title = entry.title;
   body = `
+    <nav class="reading-nav" aria-label="阅读导航">
+      <div class="reading-nav-group">
+        <a class="reading-back" href="../../sources/${escapeHtml(entry.source_id)}.html">返回 ${escapeHtml(sourceTitle.get(entry.source_id))}</a>
+        <a class="reading-home" href="../../index.html">首页</a>
+      </div>
+    </nav>
     <div class="shell"><article class="entry">
       <header><p class="meta"><span>${escapeHtml(sourceTitle.get(entry.source_id))}</span><time datetime="${entry.archive_date}">${entry.archive_date}</time></p><h1>${escapeHtml(entry.title)}</h1></header>
       ${entry.summary_html ?? ''}
       <div class="article-body">${contentHtml}</div>
       <nav class="entry-actions" aria-label="条目操作">
         <a class="original" href="${escapeHtml(entry.url)}" rel="noopener noreferrer">阅读原文</a>
-        <a href="../../sources/${escapeHtml(entry.source_id)}.html">返回 ${escapeHtml(sourceTitle.get(entry.source_id))}</a>
-        <a href="../../index.html">返回首页</a>
       </nav>
     </article></div>
   `;
