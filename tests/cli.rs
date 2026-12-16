@@ -1112,10 +1112,14 @@ fn renders_rich_yearly_and_monthly_archives_with_limited_home_summary() {
     assert!(year.contains(r#"href="/RssOnGithub/archive/2025-03.html""#));
     assert!(temp.path().join("public/archive/2025-03.html").is_file());
     let month = std::fs::read_to_string(temp.path().join("public/archive/2025-04.html")).unwrap();
-    assert!(month.contains(r#"href="/RssOnGithub/daily/2025-04-01.html""#));
+    assert!(month.contains(r#"href="/RssOnGithub/entries/"#));
+    assert!(entry_path_in(&month, "sample").is_some());
+    assert!(!month.contains(r#"href="/RssOnGithub/daily/""#));
     let old_month =
         std::fs::read_to_string(temp.path().join("public/archive/2024-12.html")).unwrap();
-    assert!(old_month.contains(r#"href="/RssOnGithub/daily/2024-12-01.html""#));
+    assert!(old_month.contains(r#"href="/RssOnGithub/entries/"#));
+    assert!(entry_path_in(&old_month, "sample").is_some());
+    assert!(!old_month.contains(r#"href="/RssOnGithub/daily/""#));
     assert!(temp.path().join("public/daily/2024-12-01.html").is_file());
     assert!(temp.path().join("public/archive/2024-11.html").is_file());
 
