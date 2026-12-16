@@ -65,6 +65,7 @@ pub async fn collect_source(
         };
         collected.stats.pages_fetched += 1;
         let mut reached_recent_boundary = false;
+        let mut reached_item_limit = false;
         for entry in listing.articles {
             let is_old = recent_cutoff.is_some_and(|cutoff| {
                 !entry.date_failed
@@ -75,16 +76,20 @@ pub async fn collect_source(
             });
             if is_old {
                 reached_recent_boundary = true;
-                continue;
+                break;
             }
             if seen_articles.insert(entry.article.url.clone()) {
                 collected.stats.date_failures += usize::from(entry.date_failed);
                 collected.articles.push(entry.article);
             }
+
+            reached_item_limit = recent_cutoff.is_none()
+                && max_items.is_some_and(|limit| collected.articles.len() >= limit);
+            if reached_item_limit {
+                break;
+            }
         }
 
-        let reached_item_limit = recent_cutoff.is_none()
-            && max_items.is_some_and(|limit| collected.articles.len() >= limit);
         if page == max_pages || reached_item_limit || reached_recent_boundary {
             break;
         }

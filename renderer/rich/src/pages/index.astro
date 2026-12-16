@@ -1,6 +1,7 @@
 ---
 import Site from '../layouts/Site.astro';
 import model from '../data/site-model.json';
+import render from '../data/render.json';
 import { entryCount, monthSlug } from '../lib/archive';
 import { displayDate, pageHeader, readingEntry, siteHref } from '../lib/markup';
 import { sourceEntries } from '../lib/source';
@@ -10,13 +11,20 @@ const listActions = [
   { label: '全部 RSS', href: 'rss.xml' },
   { label: 'OPML 导入', href: 'opml.xml', download: 'opml.xml' },
 ];
-const latest = model.latest
+const renderedDate = new Date(`${render.rendered_at.slice(0, 10)}T00:00:00Z`);
+renderedDate.setUTCDate(renderedDate.getUTCDate() - 1);
+const yesterday = renderedDate.toISOString().slice(0, 10);
+const archivedDays = model.archive.flatMap((year) =>
+  year.months.flatMap((month) => month.days),
+);
+const latestArchivedDay = archivedDays.reduce(
+  (current, day) => (!current || day.date > current.date ? day : current),
+  undefined,
+);
+const homeDay = archivedDays.find((day) => day.date === yesterday) ?? latestArchivedDay;
+const homeEntries = (homeDay?.entry_refs ?? [])
   .map((reference) => model.entries.find((entry) => entry.source_id === reference.source_id && entry.entry_id === reference.entry_id))
   .filter((entry) => entry !== undefined);
-const latestByDate = [...new Set(latest.map((entry) => entry.archive_date))].map((date) => ({
-  date,
-  entries: latest.filter((entry) => entry.archive_date === date),
-}));
 const sourceCounts = new Map(
   model.sources.map((source) => [
     source.id,
@@ -30,17 +38,17 @@ const body = `
         ${pageHeader({
           headingId: 'home',
           title: '每日阅读',
-          description: '每天收录可订阅的技术写作',
-          count: latest.length,
+          description: homeDay?.date === yesterday ? '昨日收录的可订阅技术写作' : '最近一期收录的可订阅技术写作',
+          count: homeEntries.length,
         })}
-        ${latestByDate.length ? latestByDate.map(({ date, entries }) => `
-          <section class="date-group" aria-labelledby="date-${date}">
-            <h2 id="date-${date}"><time datetime="${date}">${displayDate(date)}</time><span>${entries.length} 篇</span></h2>
+        ${homeDay ? `
+          <section class="date-group" aria-labelledby="date-${homeDay.date}">
+            <h2 id="date-${homeDay.date}"><time datetime="${homeDay.date}">${displayDate(homeDay.date)}</time><span>${homeEntries.length} 篇</span></h2>
             <div class="reading-list">
-              ${entries.map((entry) => readingEntry(entry, sourceTitle.get(entry.source_id) ?? '', { showDate: false })).join('')}
+              ${homeEntries.map((entry) => readingEntry(entry, sourceTitle.get(entry.source_id) ?? '', { showDate: false })).join('')}
             </div>
           </section>
-        `).join('') : '<p class="empty">暂无条目</p>'}
+        ` : '<p class="empty">暂无条目</p>'}
       </section>
       <aside class="site-rail" aria-label="来源与归档导航">
         <section aria-labelledby="home-sources-heading">
@@ -59,12 +67,17 @@ const body = `
             `).join('')}
           </ol>
         </section>
-        <section class="archive-preview" aria-labelledby="archive-preview-heading">
-          <div class="section-heading">
-            <h2 id="archive-preview-heading">近期归档</h2>
-            <a class="section-link" href="archive/">完整</a>
-          </div>
+        <details class="rail-fold archive-preview">
+          <summary>
+            <span class="rail-fold-title">近期归档</span>
+            <span class="rail-fold-hint" aria-hidden="true"></span>
+          </summary>
           <ol class="time-list">
+            <li>
+              <a href="${siteHref('archive/index.html')}">
+                <span>完整归档</span>
+              </a>
+            </li>
             ${model.archive
               .flatMap((year) => year.months.map((month) => ({ year, month })))
               .slice(0, 4)
@@ -77,7 +90,7 @@ const body = `
                 </li>
               `).join('')}
           </ol>
-        </section>
+        </details>
       </aside>
     </div>
   </div>

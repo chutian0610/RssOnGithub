@@ -53,13 +53,12 @@ const { title, body, section = 'home', breadcrumbs = [], actions = [] } = Astro.
     <footer class="site-footer">
       <div class="footer-shell">
         <p class="build-note">
-          RSS 生成于
+          RSS 更新于{' '}
           <time class="build-time" datetime={render.rendered_at}>
             {render.rendered_at_display}
           </time>
-          Asia/Shanghai
+          <span class="build-timezone"> · Asia/Shanghai</span>
         </p>
-        <button id="theme-toggle" class="theme-toggle" type="button">深色</button>
       </div>
     </footer>
     <button class="to-top" type="button">回顶部</button>

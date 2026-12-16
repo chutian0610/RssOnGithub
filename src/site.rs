@@ -786,7 +786,7 @@ fn page(title: &str, content: &str, base: &str, rendered_at: DateTime<Utc>) -> S
     let rendered_at_attribute = rendered_at_attribute(rendered_at);
     let rendered_at_display = rendered_at_display(rendered_at);
     let site_header = format!(
-        "<header class=\"site-header\"><nav class=\"site-links\" aria-label=\"站点链接\"><time class=\"build-time\" datetime=\"{rendered_at_attribute}\">RSS 生成于 {rendered_at_display} Asia/Shanghai</time><a class=\"repo-link\" href=\"{REPOSITORY_URL}\" rel=\"noopener noreferrer\">GitHub 仓库</a></nav></header>"
+        "<header class=\"site-header\"><nav class=\"site-links\" aria-label=\"站点链接\"><time class=\"build-time\" datetime=\"{rendered_at_attribute}\">RSS 更新于 {rendered_at_display}（北京时间）</time><a class=\"repo-link\" href=\"{REPOSITORY_URL}\" rel=\"noopener noreferrer\">GitHub 仓库</a></nav></header>"
     );
     format!(
         "<!doctype html>\n<html lang=\"zh-CN\"><head><meta charset=\"utf-8\">\n\

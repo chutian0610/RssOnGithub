@@ -6,7 +6,7 @@
 
 | 路径 | 内容 |
 | --- | --- |
-| `index.html` | 最新条目和归档入口。 |
+| `index.html` | 昨日全部条目；没有昨日数据时展示最近一期条目，并提供归档入口。 |
 | `archive/index.html` | 完整归档。 |
 | `archive/YYYY.html` | 年度归档。 |
 | `daily/YYYY-MM-DD.html` | 日期索引，只包含条目引用。 |

@@ -10,8 +10,8 @@ HTML 列表可能无限翻页，而浏览器抓取也会放大站点压力。RSS
 
 ## Decision
 
-HTML 和 browser 来源的翻页支持 `max_items`、`recent_days` 和页间 `delay_seconds`。没有日期窗口时达到条目上限即停止；配置日期窗口时，继续翻到窗口边界为止，保证最近 N 天完整。判断发生在完整解析一个列表页之后，不会截断单个页面。RSS 模式直接读取 feed，不配置选择器或翻页；详情补抓行为由 ADR 0013 修订。
+HTML 和 browser 来源的翻页支持 `max_items`、`recent_days` 和页间 `delay_seconds`。未配置日期窗口时，`max_items` 是唯一条目上限；配置 `recent_days` 后，它优先于 `max_items`，窗口内的有效条目全部保留，直到遇到可靠日期早于窗口的文章或达到 `max_pages`。RSS 模式直接读取 feed，不配置选择器或翻页；详情补抓行为由 ADR 0013 修订。
 
 ## Consequences
 
-翻页请求更可控，站点提供 feed 时采集更直接、请求更少。日期窗口可能比 `max_items` 保留更多条目，这是为完整覆盖最近 N 天而明确接受的结果。
+翻页请求更可控，站点提供 feed 时采集更直接、请求更少。日期窗口保证完整覆盖最近 N 天，即使条目数超过 `max_items`；`max_pages` 仍是硬上限。如果列表页先出现超期文章，立即停止，不会为了凑满条目数继续翻页。

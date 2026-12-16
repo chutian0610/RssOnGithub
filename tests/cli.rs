@@ -234,6 +234,22 @@ fn completes_the_recent_window_even_when_it_exceeds_the_item_limit() {
 }
 
 #[test]
+fn keeps_all_entries_within_a_recent_window_page() {
+    let server = Server::start();
+    let temp = tempdir().unwrap();
+    configure_bounded_recent_window(temp.path(), &server);
+    expect_success(&run_with_report(temp.path()));
+
+    let feed = read_feed(temp.path());
+    assert_eq!(feed.items().len(), 3);
+    assert_eq!(feed.items()[0].title(), Some("Bounded one"));
+    assert_eq!(feed.items()[1].title(), Some("Bounded two"));
+    assert_eq!(feed.items()[2].title(), Some("Bounded three"));
+    let report = read_report(temp.path());
+    assert_eq!(report["sources"][0]["pages_fetched"], 1);
+}
+
+#[test]
 fn keeps_only_the_configured_recent_window_on_a_mixed_page() {
     let server = Server::start();
     let temp = tempdir().unwrap();
@@ -250,7 +266,7 @@ fn keeps_only_the_configured_recent_window_on_a_mixed_page() {
 
 #[test]
 #[ignore = "requires Chrome or Chromium"]
-fn applies_limits_to_a_browser_source() {
+fn completes_the_recent_window_for_a_browser_source() {
     let server = Server::start();
     let temp = tempdir().unwrap();
     let chrome = std::env::var_os("RSSONGITHUB_CHROME_PATH").expect("Chrome or Chromium path");
@@ -519,7 +535,7 @@ fn renders_repository_link_and_updates_plain_rss_build_time() {
         assert!(page.contains(r#"href="https://github.com/chutian0610/RssOnGithub""#));
         assert!(page.contains(">GitHub 仓库</a>"));
         assert!(page.contains(r#"<time class="build-time" datetime=""#));
-        assert!(page.contains("RSS 生成于"));
+        assert!(page.contains("RSS 更新于"));
     }
 
     let first_page_time = build_time(&index);
@@ -531,7 +547,7 @@ fn renders_repository_link_and_updates_plain_rss_build_time() {
         "1970-01-01T00:00:00+00:00",
         "build time must come from rendering, not the collection contract"
     );
-    assert!(index.contains("Asia/Shanghai"));
+    assert!(index.contains("北京时间"));
 
     std::thread::sleep(Duration::from_millis(1100));
     expect_success(&render(temp.path(), "plain", None));
@@ -988,6 +1004,10 @@ fn renders_repository_link_and_updates_rich_rss_build_time() {
     assert!(
         index.find(r#"<footer class="site-footer">"#).unwrap()
             < index.find(r#"class="build-time""#).unwrap()
+    );
+    assert!(
+        index.find(r#"<header class="site-header">"#).unwrap()
+            < index.find(r#"id="theme-toggle""#).unwrap()
     );
     let first_page_time = build_time(&index);
     let first_feed_times = feed_build_times(temp.path());
@@ -1576,6 +1596,34 @@ fn configure_recent_boundary(path: &Path, server: &Server) {
     .unwrap();
 }
 
+fn configure_bounded_recent_window(path: &Path, server: &Server) {
+    std::fs::write(
+        path.join("sources.yml"),
+        format!(
+            r#"sources:
+  - id: sample
+    title: Sample
+    url: {base}/bounded-recent-page
+    mode: http
+    timeout_seconds: 10
+    pagination:
+      next: 'a[rel="next"]'
+      max_items: 2
+      recent_days: 36500
+      delay_seconds: 0
+    selectors:
+      item: article
+      title: a
+      link: a
+      date: time
+      date_pattern: '(\d{{4}}-\d{{2}}-\d{{2}})$'
+"#,
+            base = server.url
+        ),
+    )
+    .unwrap();
+}
+
 fn configure_same_url_sources(path: &Path, server: &Server) {
     let selectors = r#"    selectors:
       item: article
@@ -1904,6 +1952,16 @@ fn serve(mut stream: TcpStream) -> std::io::Result<()> {
             let old = today - chrono::Duration::days(3);
             let body = format!(
                 r#"<article><a href="/recent">Recent</a><time>{today}</time></article><article><a href="/old">Old</a><time>{old}</time></article>"#
+            );
+            ("200 OK", body)
+        }
+        Some("/bounded-recent-page") => {
+            let timezone = chrono_tz::Asia::Shanghai;
+            let today = chrono::Utc::now().with_timezone(&timezone).date_naive();
+            let body = format!(
+                r#"<article><a href="/bounded-one">Bounded one</a><time>{today}</time></article><article><a href="/bounded-two">Bounded two</a><time>{}</time></article><article><a href="/bounded-three">Bounded three</a><time>{}</time></article>"#,
+                today - chrono::Duration::days(1),
+                today - chrono::Duration::days(2),
             );
             ("200 OK", body)
         }
