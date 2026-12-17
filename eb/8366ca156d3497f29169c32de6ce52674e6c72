@@ -1,0 +1,42 @@
+tests/cli.rs
+  s_826f91a0450998::t_52442a0da06e22 137-177
+  s_826f91a0450998::t_87b56599f0006c 2051
+  s_826f91a0450998::t_41d90eec2c7374 136
+  s_826f91a0450998::t_7e9450d0f20636 26
+sources.yml
+  s_826f91a0450998::t_d1bba878e1d1fc 75
+  s_826f91a0450998::t_c12f68331e0fe3 78
+  s_826f91a0450998::t_3a2e97f8e1ca55 81
+  s_826f91a0450998::t_6538ae000b3d14 70-74,76-77,79-80,82-87
+src/extract.rs
+  s_826f91a0450998::t_5d8a0ff1f4953e 5,7,15-17,188,190
+docs/configuration.md
+  s_826f91a0450998::t_5b2e7ec6cc9021 114
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "eb8366ca156d3497f29169c32de6ce52674e6c72",
+  "prompts": {},
+  "sessions": {
+    "s_826f91a0450998": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2828f-1e9f-7fc2-ad01-780e5e936c51",
+        "model": "minimax-cn/MiniMax-M3.1-Flash"
+      },
+      "human_author": "victorchu <victorchu0610@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_3a2e97f8e1ca55": 1,
+    "t_52442a0da06e22": 1,
+    "t_5b2e7ec6cc9021": 1,
+    "t_5d8a0ff1f4953e": 1,
+    "t_6538ae000b3d14": 1,
+    "t_7e9450d0f20636": 1,
+    "t_87b56599f0006c": 1,
+    "t_c12f68331e0fe3": 1,
+    "t_d1bba878e1d1fc": 1
+  }
+}
