@@ -1,9 +1,9 @@
 .github/workflows/check.yml
-  s_d9d8e12c7ad680::t_edc6b3a96568f5 36,80
+  s_d9d8e12c7ad680::t_540e1a1debea97 36,80
 .github/workflows/collect.yml
-  s_d9d8e12c7ad680::t_edc6b3a96568f5 52
+  s_d9d8e12c7ad680::t_0a43339a811073 52
 .github/workflows/render.yml
-  s_d9d8e12c7ad680::t_edc6b3a96568f5 59,98
+  s_00dfe67c56b6f7::t_0567d37db7e404 59,98
 ---
 {
   "schema_version": "authorship/3.0.0",
@@ -11,6 +11,14 @@
   "base_commit_sha": "ef34a621d6e762a946401417cf50615582d81895",
   "prompts": {},
   "sessions": {
+    "s_00dfe67c56b6f7": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27900-d9a1-7f70-ab60-282e5dee2d2c",
+        "model": "zcode/GLM-5.3-Flash"
+      },
+      "human_author": "victorchu <victorchu0610@outlook.com>"
+    },
     "s_d9d8e12c7ad680": {
       "agent_id": {
         "tool": "codex",
@@ -19,8 +27,5 @@
       },
       "human_author": "victorchu <victorchu0610@outlook.com>"
     }
-  },
-  "trace_turns": {
-    "t_edc6b3a96568f5": 94
   }
 }
