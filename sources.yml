@@ -72,7 +72,7 @@ sources:
     url: https://timyang.net/
     mode: http
     timeout_seconds: 30
-    recent_days: 8000
+    recent_days: 30
     pagination:
       next: 'a.nextpostslink'
       max_pages: 53
