@@ -85,3 +85,22 @@ sources:
       link: 'h2.posttitle a'
       date: '.postinfo'
       date_pattern: '([A-Za-z]{3,9} \d{1,2}(?:st|nd|rd|th), \d{4})'
+  - id: elastic-search-labs
+    title: Elasticsearch Labs
+    url: https://www.elastic.co/search-labs/blog
+    mode: http
+    timeout_seconds: 30
+    recent_days: 30
+    pagination:
+      next: 'nav[aria-label="Pagination"] > a:last-of-type'
+      max_pages: 4
+      max_items: 40
+    detail:
+      content: 'div.flex-\[7\]'
+      max_per_run: 30
+    selectors:
+      item: 'div.border-post-preview'
+      title: 'h3 span'
+      link: 'a[href^="/search-labs/blog/"]:not([href*="/category/"])'
+      date: 'time'
+      summary: 'p.line-clamp-4'
