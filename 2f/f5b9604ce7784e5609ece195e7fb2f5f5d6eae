@@ -1,0 +1,31 @@
+.github/workflows/render.yml
+  s_00dfe67c56b6f7::t_0567d37db7e404 59,98
+.github/workflows/check.yml
+  s_d9d8e12c7ad680::t_540e1a1debea97 36,80
+.github/workflows/collect.yml
+  s_d9d8e12c7ad680::t_0a43339a811073 52
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "2ff5b9604ce7784e5609ece195e7fb2f5f5d6eae",
+  "prompts": {},
+  "sessions": {
+    "s_00dfe67c56b6f7": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27900-d9a1-7f70-ab60-282e5dee2d2c",
+        "model": "zcode/GLM-5.3-Flash"
+      },
+      "human_author": "victorchu <victorchu0610@outlook.com>"
+    },
+    "s_d9d8e12c7ad680": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26411-cf16-7de3-b8e0-7cd06208ad7f",
+        "model": "zcode/GLM-5.3-Flash"
+      },
+      "human_author": "victorchu <victorchu0610@outlook.com>"
+    }
+  }
+}
