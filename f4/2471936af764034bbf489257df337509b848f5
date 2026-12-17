@@ -1,0 +1,22 @@
+sources.yml
+  s_826f91a0450998::t_e2eb856023bfef 75
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "f42471936af764034bbf489257df337509b848f5",
+  "prompts": {},
+  "sessions": {
+    "s_826f91a0450998": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2828f-1e9f-7fc2-ad01-780e5e936c51",
+        "model": "minimax-cn/MiniMax-M3.1-Flash"
+      },
+      "human_author": "victorchu <victorchu0610@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_e2eb856023bfef": 6
+  }
+}
