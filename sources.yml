@@ -78,7 +78,7 @@ sources:
       max_pages: 53
     detail:
       content: '.entry'
-      max_per_run: 30
+      max_per_run: 160
     selectors:
       item: 'div.post'
       title: 'h2.posttitle a'
