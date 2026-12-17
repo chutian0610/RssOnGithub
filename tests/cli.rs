@@ -23,6 +23,7 @@ const SECOND_PAGE: &str =
     "<article><a href=\"/old-story\">Older</a><time>Date unavailable</time></article>";
 const DATED_SECOND_PAGE: &str =
     "<article><a href=\"/dated-old\">Older</a><time>Posted on 2025-04-02</time></article>";
+const ORDINAL_PAGE: &str = r#"<article><a href="/ordinal-story">Ordinal</a><time>Apr 30th, 2025</time></article><article><a href="/plain-month-story">Plain</a><time>February 3, 2024</time></article>"#;
 const FEED: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/">
   <channel>
@@ -130,6 +131,48 @@ fn follows_next_page_and_keeps_entries_with_invalid_dates() {
         published
     );
     assert_eq!(read_report(temp.path())["sources"][0]["date_failures"], 2);
+}
+
+#[test]
+fn reads_english_month_and_ordinal_publication_dates() {
+    let server = Server::start();
+    let temp = tempdir().unwrap();
+    std::fs::write(
+        temp.path().join("sources.yml"),
+        format!(
+            r#"sources:
+  - id: sample
+    title: Sample
+    url: {}/ordinal-page
+    selectors:
+      item: article
+      title: a
+      link: a
+      date: time
+"#,
+            server.url
+        ),
+    )
+    .unwrap();
+    expect_success(&run_with_report(temp.path()));
+
+    let feed = read_feed(temp.path());
+    let published: Vec<String> = feed
+        .items()
+        .iter()
+        .map(|item| {
+            chrono::DateTime::parse_from_rfc2822(item.pub_date().unwrap())
+                .unwrap()
+                .to_rfc3339()
+        })
+        .collect();
+    assert_eq!(
+        published,
+        vec![
+            "2025-04-29T16:00:00+00:00".to_owned(),
+            "2024-02-02T16:00:00+00:00".to_owned(),
+        ]
+    );
 }
 
 #[test]
@@ -2005,6 +2048,7 @@ fn serve(mut stream: TcpStream) -> std::io::Result<()> {
         ),
         Some("/page-two") => ("200 OK", SECOND_PAGE.to_owned()),
         Some("/dated-page-two") => ("200 OK", DATED_SECOND_PAGE.to_owned()),
+        Some("/ordinal-page") => ("200 OK", ORDINAL_PAGE.to_owned()),
         Some("/new-story") => ("200 OK", STORY_BODY.to_owned()),
         Some("/dated-old") => ("200 OK", STORY_BODY.to_owned()),
         Some("/browser") => ("200 OK", BROWSER_PAGE.to_owned()),

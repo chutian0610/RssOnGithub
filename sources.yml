@@ -67,3 +67,21 @@ sources:
       link: 'a[href*="/blog/"]:not([aria-hidden="true"])'
       date: 'div:has(> a[href*="/blog/"]) + div'
       date_pattern: '([A-Z][a-z]+ \d{1,2}, \d{4})$'
+  - id: timyang
+    title: 后端技术 by Tim Yang
+    url: https://timyang.net/
+    mode: http
+    timeout_seconds: 30
+    recent_days: 8000
+    pagination:
+      next: 'a.nextpostslink'
+      max_pages: 53
+    detail:
+      content: '.entry'
+      max_per_run: 30
+    selectors:
+      item: 'div.post'
+      title: 'h2.posttitle a'
+      link: 'h2.posttitle a'
+      date: '.postinfo'
+      date_pattern: '([A-Za-z]{3,9} \d{1,2}(?:st|nd|rd|th), \d{4})'

@@ -2,13 +2,18 @@ use ammonia::{Builder, UrlRelative};
 use anyhow::{Context, Result, bail, ensure};
 use chrono::{DateTime, NaiveDate, TimeZone, Utc};
 use chrono_tz::Tz;
+use regex::Regex;
 use scraper::{ElementRef, Html};
+use std::sync::LazyLock;
 use url::Url;
 
 use crate::{
     config::{Detail, Selectors, Source},
     http_url::normalize_http_url,
 };
+
+static ORDINAL_DAY_SUFFIX: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"\b(\d{1,2})(?:st|nd|rd|th)\b").unwrap());
 
 pub struct Article {
     pub title: String,
@@ -180,8 +185,9 @@ pub(crate) fn parse_date(value: &str, timezone: Tz) -> Result<DateTime<Utc>> {
         return Ok(date.to_utc());
     }
     let formats = ["%Y-%m-%d", "%B %d, %Y", "%b %d, %Y"];
+    let normalized = ORDINAL_DAY_SUFFIX.replace(value, "$1");
     for format in formats {
-        if let Ok(date) = NaiveDate::parse_from_str(value, format) {
+        if let Ok(date) = NaiveDate::parse_from_str(&normalized, format) {
             return timezone
                 .from_local_datetime(&date.and_time(chrono::NaiveTime::MIN))
                 .single()
