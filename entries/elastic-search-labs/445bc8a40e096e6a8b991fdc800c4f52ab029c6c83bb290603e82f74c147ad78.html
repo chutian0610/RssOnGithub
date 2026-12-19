@@ -1,0 +1,190 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><script>
+      const storedTheme = localStorage.getItem('rssongithub-theme');
+      if (storedTheme === 'dark' || storedTheme === 'light') {
+        document.documentElement.classList.toggle('theme-dark', storedTheme === 'dark');
+      }
+    </script><title>IN subqueries break out of the WHERE clause in ES|QL | RssOnGithub</title><meta name="astro-view-transitions-enabled" content="true"><meta name="astro-view-transitions-fallback" content="animate"><script type="module" src="/RssOnGithub/assets/ClientRouter.astro_astro_type_script_index_0_lang.D9wns6lW.js"></script><link rel="stylesheet" href="/RssOnGithub/assets/markup.DSjEJVcX.css"><script type="module" src="/RssOnGithub/assets/page.DxxK05Nl.js"></script></head><body><div class="progress" aria-hidden="true"></div><a class="github-corner" href="https://github.com/chutian0610/RssOnGithub" aria-label="在 GitHub 查看源码"><svg width="72" height="72" viewBox="0 0 250 250" aria-hidden="true"><path d="M0,0 L115,115 L130,115 L142,142 L250,250 L250,0 Z"></path><path class="octo-arm" d="M128.3,109.0 C113.8,99.7 119.0,89.6 119.0,89.6 C122.0,82.7 120.5,78.6 120.5,78.6 C119.2,72.0 123.4,76.3 123.4,76.3 C127.3,80.9 125.5,87.3 125.5,87.3 C122.9,97.6 130.6,101.9 134.4,103.2" fill="currentColor"></path><path class="octo-body" d="M115.0,115.0 C114.9,115.1 118.7,116.5 119.8,115.4 L133.7,101.6 C136.9,99.2 139.9,98.4 142.2,98.6 C133.8,88.0 127.5,74.4 143.8,58.0 C148.5,53.4 154.0,51.2 159.7,51.0 C160.3,49.4 163.2,43.6 171.4,40.1 C171.4,40.1 176.1,42.5 178.8,56.2 C183.1,58.6 187.2,61.8 190.9,65.4 C194.5,69.0 197.7,73.2 200.1,77.6 C213.8,80.2 216.3,84.9 216.3,84.9 C212.7,93.1 206.9,96.0 205.4,96.6 C205.1,102.4 203.0,107.8 198.3,112.5 C181.9,128.9 168.3,122.5 157.7,114.1 C157.9,116.9 156.7,120.9 152.7,124.9 L141.0,136.5 C139.8,137.7 141.6,141.9 141.8,141.8 Z" fill="currentColor"></path></svg></a><header class="site-header"><div class="header-shell"><div class="header-primary"><a class="brand" href="/RssOnGithub/">RssOnGithub</a><nav class="primary-nav" aria-label="主导航"><a href="/RssOnGithub/">首页</a><a href="/RssOnGithub/sources/" class="active" aria-current="page">来源</a><a href="/RssOnGithub/archive/">归档</a></nav><button id="theme-toggle" class="theme-toggle" type="button">深色</button></div><nav class="breadcrumb" aria-label="当前位置"><ol><li><a href="/RssOnGithub/sources/elastic-search-labs.html">Elasticsearch Labs</a></li></ol></nav></div></header><main>
+    <div class="reading-shell"><article class="entry">
+      <p class="reading-meta"><span>Elasticsearch Labs</span><time datetime="2026-12-14">2026-12-14</time></p>
+      <h1>IN subqueries break out of the WHERE clause in ES|QL</h1>
+      <div class="reading-summary"><p>Put an IN subquery in EVAL to flag every row, in STATS to count only the matching slice, in INLINE STATS to put that count on every event, or in tuple form to match two fields at once, all in one query.</p></div>
+      <div class="article-body"><div><div><p>Get hands-on with Elasticsearch: Dive into our sample notebooks in the <a href="https://github.com/elastic/elasticsearch-labs?tab=readme-ov-file" rel="noopener noreferrer">Elasticsearch Labs repo</a>, start a <a href="https://www.elastic.co/cloud/cloud-trial-overview" rel="noopener noreferrer">free cloud trial</a>, or try Elastic on your<a href="https://github.com/elastic/start-local" rel="noopener noreferrer"> local machine now</a>.</p></div><div></div><div><p><a href="https://elastic.co/elasticsearch" rel="noopener noreferrer">Elasticsearch</a> <span>Query</span> Language (<a href="https://www.elastic.co/docs/explore-analyze/query-filter/languages/esql" rel="noopener noreferrer">ES|QL</a>) <code>IN</code> subqueries now work outside <code>WHERE</code>, so one Elasticsearch query can do what used to take two. Use them in <code>EVAL</code> to flag rows and in <code>STATS WHERE</code> to compute conditional <span>metrics</span>. You can also use them in <code>INLINE STATS WHERE</code> to put a group number on every row.</p><p>In our previous blog post, <a href="https://www.elastic.co/search-labs/blog/dynamic-filtering-esql-where-in-subquery" rel="noopener noreferrer">One ES|QL query instead of two: WHERE IN subquery replaces the copy-paste loop in Elasticsearch</a>, we introduced <code>IN</code> and <code>NOT IN</code> subqueries in <a href="https://www.elastic.co/docs/reference/query-languages/esql/commands/where" rel="noopener noreferrer"><code>WHERE</code></a>: a query in parentheses on the right side of <code>IN</code> whose results become the filter list. If you haven't read the post, start there for the background, including nesting, <code>NOT IN</code>, and combining subqueries with <code>AND</code> and <code>OR</code>.</p><p><code>WHERE</code> answers which rows to keep. But log analysis rarely stops at filtering. You often want to keep every row and label it or to compute a metric for only the matching slice. And sometimes you want to put a group-level number next to each row. In this post, we cover the new places where <code>IN</code> subqueries can appear:</p><ul><li><p><a href="https://www.elastic.co/docs/reference/query-languages/esql/commands/eval" rel="noopener noreferrer"><code><strong>EVAL</strong></code></a>, to flag each row as a match or not.</p></li><li><p><strong>The per-aggregate </strong><code><strong>WHERE</strong></code><strong> of </strong><code><strong>STATS</strong></code>, to compute a metric for only the matching rows.</p></li><li><p><strong>The per-aggregate </strong><code><strong>WHERE</strong></code><strong> of </strong><code><strong>INLINE STATS</strong></code>, to add that metric to every row.</p></li><li><p><a href="https://www.elastic.co/docs/reference/query-languages/esql/functions-operators/conditional-functions-and-expressions/case" rel="noopener noreferrer"><code><strong>CASE</strong></code></a><strong> and </strong><a href="https://www.elastic.co/docs/reference/query-languages/esql/functions-operators/conditional-functions-and-expressions/coalesce" rel="noopener noreferrer"><code><strong>COALESCE</strong></code></a>, to use the match result in your own logic.</p></li><li><p><strong>Multi-column </strong><code><strong>IN</strong></code><strong> subqueries</strong>, to match on more than one field at once.</p></li></ul><p>Here’s where each one goes and what it returns:</p><div><table><thead><tr><th><p><strong>Where the IN subquery goes</strong></p></th><th><p><strong>What it does</strong></p></th><th><p><strong>What you get back</strong></p></th></tr></thead><tbody><tr><td><p><code>WHERE</code></p></td><td><p>Filters rows (covered in previous post)</p></td><td><p>Only matching rows</p></td></tr><tr><td><p><code>EVAL</code></p></td><td><p>Flags every row</p></td><td><p>A Boolean column; true, false, or null</p></td></tr><tr><td><p><code>CASE</code></p></td><td><p>Turns the match into a label</p></td><td><p>A string column that you can group by</p></td></tr><tr><td><p><code>COALESCE</code></p></td><td><p>Resolves null matches</p></td><td><p>A Boolean that’s never null</p></td></tr><tr><td><p><code>STATS ... WHERE</code></p></td><td><p>Filters one aggregate</p></td><td><p>A metric for the matching slice only</p></td></tr><tr><td><p><code>INLINE STATS ... WHERE</code></p></td><td><p>Filters one aggregate, keeps rows</p></td><td><p>The metric attached to every input row</p></td></tr><tr><td><p><code>(a, b) IN (...)</code></p></td><td><p>Matches on a field pair</p></td><td><p>Rows where both columns match</p></td></tr></tbody></table></div><p>ES|QL <code>IN</code> subqueries in <code>EVAL</code>, <code>STATS</code>, and <code>INLINE STATS</code> are available in <a href="https://www.elastic.co/docs/release-notes/elasticsearch" rel="noopener noreferrer">Elasticsearch 9.6</a> and on <a href="https://www.elastic.co/cloud/serverless" rel="noopener noreferrer">Elastic Cloud Serverless</a>.</p><h2>Example data for ES|QL IN subqueries</h2><p>The examples use the following indices:</p><ul><li><p><code><strong>auth-logs-*</strong></code><strong>:</strong> <code>@timestamp</code>, <code>user.name</code>, <code>event.action</code> (for example, <code>login_failed</code>).</p></li><li><p><code><strong>access-logs-*</strong></code><strong>:</strong> <code>@timestamp</code>, <code>user.name</code>.</p></li><li><p><code><strong>service-logs-*</strong></code><strong>:</strong> <code>@timestamp</code>, <code>service.name</code>, <code>status_code</code>, <code>message</code>.</p></li><li><p><code><strong>known-users</strong></code><strong>:</strong> <code>user.name</code>.</p></li></ul><p>Two subqueries from the previous post come back in several examples.&nbsp;</p><p><em>Suspicious users</em> are those with 10 or more failed logins:</p><div><pre><code>FROM auth-logs-*
+| WHERE event.action == "login_failed"
+| STATS failed_attempts = COUNT(*) BY user.name
+| WHERE failed_attempts &gt;= 10
+| KEEP user.name
+
+   user.name   
+---------------
+alice          
+bob            
+dave           
+frank</code></pre></div><p><em>Top failing services</em> are the five services with the most 5xx responses. The query filters 5xx responses, counts failures per service, keeps the top five, and returns only service names:</p><div><pre><code>FROM service-logs-*
+| WHERE status_code &gt;= 500
+| STATS failures = COUNT(*) BY service.name
+| SORT failures DESC
+| LIMIT 5
+| KEEP service.name
+
+ service.name  
+---------------
+payments       
+checkout       
+search         
+inventory      
+auth</code></pre></div><h2>Flag every row with an IN subquery in EVAL</h2><p>Instead of dropping rows that don't match, ask each row whether it matches:</p><div><pre><code>FROM access-logs-*
+| EVAL is_suspicious = user.name IN (
+    FROM auth-logs-*
+    | WHERE event.action == "login_failed"
+    | STATS failed_attempts = COUNT(*) BY user.name
+    | WHERE failed_attempts &gt;= 10
+    | KEEP user.name
+  )
+| STATS events = COUNT(*) BY is_suspicious
+| SORT is_suspicious
+    events     | is_suspicious 
+---------------+---------------
+22             |false          
+53             |true           
+9              |null</code></pre></div><p><code>EVAL</code> adds a Boolean column, <code>is_suspicious</code>, that says whether each access event's user is one of the suspicious users. <code>STATS</code> then counts events per value, so the result has one row per value: <code>true</code> or <code>false</code>, or <code>null</code> for events with no user name.</p><p>You can sort on, group by, or filter on <code>is_suspicious</code> later in the pipeline. <code>NOT IN</code> works the same way:</p><div><pre><code>FROM access-logs-*
+| EVAL unknown_user = user.name NOT IN (
+    FROM known-users
+    | WHERE user.name IS NOT NULL
+    | KEEP user.name
+  )
+| STATS events = COUNT(*) BY unknown_user
+| SORT unknown_user
+
+
+    events     | unknown_user  
+---------------+---------------
+65             |false          
+10             |true           
+9              |null</code></pre></div><p><code>known-users</code> is the list of approved users, so <code>NOT IN</code> is true for users who aren’t on that list. <code>WHERE user.name IS NOT NULL</code> inside the subquery keeps null values out of the list, because a null in the list would make <code>NOT IN</code> return null instead of true.</p><h3>Turn the match into a label with CASE</h3><p><code>CASE</code> turns the match into a string label, so every row comes back tagged instead of flagged true or false:</p><div><pre><code>FROM service-logs-*
+| EVAL tier = CASE(
+    service.name IN (
+      FROM service-logs-*
+      | WHERE status_code &gt;= 500
+      | STATS failures = COUNT(*) BY service.name
+      | SORT failures DESC
+      | LIMIT 5
+      | KEEP service.name
+    ),
+    "hot",
+    "normal"
+  )
+| STATS events = COUNT(*), errors = COUNT(*) WHERE status_code &gt;= 500 BY tier
+
+    events     |    errors     |     tier      
+---------------+---------------+---------------
+2110           |620            |hot            
+1120           |20             |normal</code></pre></div><p>The subquery picks the five services with the most 5xx errors, and <code>CASE</code> labels every event <code>hot</code> or <code>normal</code> based on that. Once rows carry a label, <code>STATS</code> can group by it. The result compares error counts for hot versus normal services in one table, instead of running two queries and joining the answers by hand. This is a common pattern in log analysis: label events by a property of the service or user behind them, and then compare the groups side by side. The subquery acts as a <code>CASE</code> condition, so tagging events from the top failing services takes one expression.</p><h3>Why does an ES|QL IN subquery return null?</h3><p>An <code>IN</code> result can be <code>null</code>; for example, when the value being tested is <code>null</code>. Anonymous requests have no <code>user.name</code>, so <code>COALESCE</code> gives them a definite answer:</p><div><pre><code>FROM access-logs-*
+| EVAL is_suspicious = COALESCE(
+    user.name IN (
+      FROM auth-logs-*
+      | WHERE event.action == "login_failed"
+      | STATS failed_attempts = COUNT(*) BY user.name
+      | WHERE failed_attempts &gt;= 10
+      | KEEP user.name
+    ),
+    false
+  )
+| STATS events = COUNT(*) BY is_suspicious
+
+    events     | is_suspicious 
+---------------+---------------
+31             |false          
+53             |true</code></pre></div><p>Events with no <code>user.name</code> land in <code>is_suspicious = false</code> instead of in a <code>null</code> bucket.</p><h2>Compute conditional metrics with STATS WHERE</h2><p>Per-aggregate <code>WHERE</code> gives each aggregation its own filter:</p><div><pre><code>FROM access-logs-*
+| STATS total_requests      = COUNT(*),
+        suspicious_requests = COUNT(*) WHERE user.name IN (
+            FROM auth-logs-*
+            | WHERE event.action == "login_failed"
+            | STATS failed_attempts = COUNT(*) BY user.name
+            | WHERE failed_attempts &gt;= 10
+            | KEEP user.name
+        ),
+        unknown_requests    = COUNT(*) WHERE user.name NOT IN (
+          FROM known-users
+          | WHERE user.name IS NOT NULL
+          | KEEP user.name
+        )
+
+total_requests |suspicious_requests|unknown_requests
+---------------+-------------------+----------------
+84             |53                 |10</code></pre></div><p>With an <code>IN</code> subquery, one query returns the overall count plus the suspicious user and unknown user slices side by side. Anonymous requests have no <code>user.name</code>. Because there’s no value to compare, <code>NOT IN</code> returns null for those rows, and they aren’t counted in <code>unknown_requests</code>. They still count toward <code>total_requests</code>.</p><h2>Add a group count to every row with INLINE STATS WHERE</h2><p><code>STATS</code> collapses rows. <code>INLINE STATS</code> computes the same aggregates and appends them to every input row. With an <code>IN</code> subquery filter, each event can carry <code>events_from_top_failing</code> for the matching slice. This is the count of events with the same <code>status_code</code> that came from the top five failing services:</p><div><pre><code>FROM service-logs-*
+| INLINE STATS events_from_top_failing = COUNT(*) WHERE service.name IN (
+    FROM service-logs-*
+    | WHERE status_code &gt;= 500
+    | STATS failures = COUNT(*) BY service.name
+    | SORT failures DESC
+    | LIMIT 5
+    | KEEP service.name
+  )
+  BY status_code
+| WHERE status_code &gt;= 500
+| KEEP @timestamp, service.name, status_code, events_from_top_failing
+| SORT @timestamp
+| LIMIT 5
+
+       @timestamp       | service.name  |  status_code  |events_from_top_failing
+------------------------+---------------+---------------+-----------------------
+2026-11-20T01:01:40.000Z|inventory      |500            |330                    
+2026-11-20T01:03:26.000Z|inventory      |500            |330                    
+2026-11-20T01:05:12.000Z|inventory      |500            |330                    
+2026-11-20T01:06:58.000Z|inventory      |500            |330                    
+2026-11-20T01:08:44.000Z|inventory      |500            |330</code></pre></div><p>Each 5xx event shows how many events with the same status code came from the top failing services, so you can read one event next to its context without a second query.</p><h2>Match on two fields at once with a multi-column IN subquery&nbsp;</h2><p>Suppose you want events from the specific combinations of service and status code that fail often. Matching on <code>service.name</code> alone pulls in every status code from that service, including healthy ones. Wrap two or more expressions in parentheses to compare the pair:</p><div><pre><code>FROM service-logs-*
+| WHERE (service.name, status_code) IN (
+    FROM service-logs-*
+    | STATS failures = COUNT(*) BY service.name, status_code
+    | WHERE failures &gt;= 100 AND status_code &gt;= 500
+    | KEEP service.name, status_code
+  )
+| STATS events = COUNT(*) BY service.name, status_code
+| SORT service.name
+
+    events     | service.name  |  status_code  
+---------------+---------------+---------------
+140            |checkout       |500            
+120            |payments       |500            
+110            |search         |503</code></pre></div><p>A few rules to keep in mind:</p><ul><li><p>Columns are matched by position, not by name. The subquery must return the same number of columns as the tuple, in the same order. That’s why the subquery ends with <code>KEEP service.name, status_code</code>: <code>STATS</code> returns <code>failures</code> first, and <code>KEEP</code> fixes the order.</p></li><li><p>Each pair of columns must have compatible types.</p></li><li><p><code>(service.name) IN (...)</code> with one expression is still a single-column subquery.</p></li></ul><h3>Use a multi-column IN subquery in EVAL</h3><div><pre><code>FROM service-logs-*
+| EVAL noisy = (service.name, status_code) IN (
+    FROM service-logs-*
+    | STATS failures = COUNT(*) BY service.name, status_code
+    | WHERE failures &gt;= 100 AND status_code &gt;= 500
+    | KEEP service.name, status_code
+  )
+| STATS events = COUNT(*) BY noisy
+| SORT noisy
+
+    events     |     noisy     
+---------------+---------------
+2860           |false          
+370            |true</code></pre></div><p>The same tuple form works in <code>CASE</code>, <code>STATS WHERE</code>, and <code>INLINE STATS WHERE</code>.</p><p>You can also combine single-column and multi-column <code>IN</code> subqueries with <code>AND</code> and <code>OR</code>; for example, events from a top failing service that aren’t one of the noisy pairs.</p><h2>Combine single-column and multi-column IN subqueries in one query</h2><p>A single query can use several of these at once:</p><div><pre><code>FROM service-logs-*
+| EVAL hot = service.name IN (
+         FROM service-logs-*
+         | WHERE status_code &gt;= 500
+         | STATS failures = COUNT(*) BY service.name
+         | SORT failures DESC
+         | LIMIT 5
+         | KEEP service.name
+       ),
+       noisy = COALESCE((service.name, status_code) IN (
+         FROM service-logs-*
+         | STATS failures = COUNT(*) BY service.name, status_code
+         | WHERE failures &gt;= 100 AND status_code &gt;= 500
+         | KEEP service.name, status_code
+       ), false)
+| STATS events = COUNT(*),
+        noisy_events = COUNT(*) WHERE noisy
+  BY hot
+| SORT hot
+
+    events     | noisy_events  |      hot      
+---------------+---------------+---------------
+1120           |0              |false          
+2110           |370            |true</code></pre></div><p>This one query combines two ideas from this post: flagging and aggregating. Reading it top to bottom:</p><ul><li><p><strong>Flag with a single-column IN:</strong> <code>EVAL hot = service.name IN (...)</code> tags every event from one of the five services with the most 5xx responses, the same subquery as in the <code>CASE</code> example.</p></li><li><p><strong>Flag with a multi-column IN:</strong> <code>noisy = COALESCE((service.name, status_code) IN (...), false)</code> tags events from a service and status code pair that failed 100 or more times. <code>COALESCE</code> makes sure <code>noisy</code> is always true or false, never null.</p></li><li><p><strong>Aggregate with a per-aggregate </strong><code><strong>WHERE</strong></code><strong>:</strong> <code>STATS events = COUNT(*), noisy_events = COUNT(*) WHERE noisy BY hot</code> counts all events and only the noisy ones, split by hot.</p></li></ul><h2>Try ES|QL IN subqueries on your own data</h2><p>Try it on one of your own lookups, such as hosts with repeated alerts or customers with open incidents, and put it in an <code>IN</code> subquery inside <code>EVAL</code> to see which rows it flags. The <a href="https://www.elastic.co/docs/reference/query-languages/esql/esql-in-subquery" rel="noopener noreferrer">ES|QL reference</a> has the full <code>IN</code> subquery syntax.</p></div><div><p>How helpful was this content?</p><div><div><span><span>😕</span></span><span>Not helpful</span></div><div><span><span>😐</span></span><span>Somewhat helpful</span></div><div><span><span>😊</span></span><span>Very helpful</span></div></div><span></span></div><div><div><a href="https://discuss.elastic.co/c/elastic-community-ecosystem/elastic-labs/101" rel="noopener noreferrer"><span>Report an issue</span><span></span></a></div></div><div></div><div></div><h3><span>Related Content</span></h3><div><a href="https://www.elastic.co/search-labs/blog/kibana-s3-dataset-lookup-join-ai-agent" rel="noopener noreferrer"><span>Set up an Amazon S3 dataset in Kibana, with no JSON and no Dev Tools</span></a><div><img alt="" src="https://static-www.elastic.co/v3/assets/bltefdd0b53724fa2ce/blt3a40edfc43794368/6b20b6aa6a006e9d640ea496/image10.jpg"></div><div><div><a href="https://www.elastic.co/search-labs/blog/category/esql" rel="noopener noreferrer">ES|QL</a><a href="https://www.elastic.co/search-labs/blog/category/kibana" rel="noopener noreferrer">Kibana</a><a href="https://www.elastic.co/search-labs/blog/category/agentic-ai" rel="noopener noreferrer">Agentic AI</a></div><h3><span>Set up an Amazon S3 dataset in Kibana, with no JSON and no Dev Tools</span></h3><div><time>December 15, 2026</time><span>|</span><a href="https://www.elastic.co/search-labs/author/jonathan-simon" rel="noopener noreferrer">Jonathan Simon</a></div></div></div><div><a href="https://www.elastic.co/search-labs/blog/promql-elasticsearch-functions-compatibility" rel="noopener noreferrer"><span>PromQL in Elasticsearch: Vector matching, label_replace, and 9 more functions</span></a><div><img alt="" src="https://static-www.elastic.co/v3/assets/bltefdd0b53724fa2ce/blte618cb3413cb190d/6b1bf31e9aa3c18350c5fa0f/image2.png"></div><div><div><a href="https://www.elastic.co/search-labs/blog/category/query-languages" rel="noopener noreferrer">Query Languages</a><a href="https://www.elastic.co/search-labs/blog/category/esql" rel="noopener noreferrer">ES|QL</a><a href="https://www.elastic.co/search-labs/blog/category/integrations" rel="noopener noreferrer">Integrations</a></div><h3><span>PromQL in Elasticsearch: Vector matching, label_replace, and 9 more functions</span></h3><div><time>December 11, 2026</time><span>|</span><a href="https://www.elastic.co/search-labs/author/eyal-koren" rel="noopener noreferrer">Eyal Koren</a><span>|</span><span><a href="https://www.elastic.co/search-labs/blog/esql-in-subquery-eval-stats#" rel="noopener noreferrer"><span>+1</span></a></span></div></div></div><div><a href="https://www.elastic.co/search-labs/blog/esql-dense-vector-query-time-embeddings" rel="noopener noreferrer"><span>One ES|QL command, zero reindexing: Vector search on data Elasticsearch never embedded</span></a><div><img alt="" src="https://static-www.elastic.co/v3/assets/bltefdd0b53724fa2ce/blteeb856dd611193d4/6b1a25134bd60f06a6d1193f/image2.png"></div><div><div><a href="https://www.elastic.co/search-labs/blog/category/esql" rel="noopener noreferrer">ES|QL</a><a href="https://www.elastic.co/search-labs/blog/category/vector-database" rel="noopener noreferrer">Vector Database</a></div><h3><span>One ES|QL command, zero reindexing: Vector search on data Elasticsearch never embedded</span></h3><div><time>December 10, 2026</time><span>|</span><a href="https://www.elastic.co/search-labs/author/lefteris-zervakis" rel="noopener noreferrer">Lefteris Zervakis</a></div></div></div><div><a href="https://www.elastic.co/search-labs/blog/esql-highlight-search-results" rel="noopener noreferrer"><span>Elasticsearch ES|QL HIGHLIGHT: One query to mark them all</span></a><div><img alt="" src="https://static-www.elastic.co/v3/assets/bltefdd0b53724fa2ce/blt97a3687c849f6028/6b17c2cdc5d7795ebbae4bb6/image1.png"></div><div><div><a href="https://www.elastic.co/search-labs/blog/category/esql" rel="noopener noreferrer">ES|QL</a><a href="https://www.elastic.co/search-labs/blog/category/relevance" rel="noopener noreferrer">Relevance</a></div><h3><span>Elasticsearch ES|QL HIGHLIGHT: One query to mark them all</span></h3><div><time>December 09, 2026</time><span>|</span><a href="https://www.elastic.co/search-labs/author/amir-aghasadeghi" rel="noopener noreferrer">Amir Pouya Aghasadeghi</a></div></div></div><div><a href="https://www.elastic.co/search-labs/blog/parquet-partition-pruning-esql-s3" rel="noopener noreferrer"><span>How Elasticsearch ES|QL queries files on S3 without indexing</span></a><div><img alt="" src="https://static-www.elastic.co/v3/assets/bltefdd0b53724fa2ce/blt9ccfc3b3e6170467/6b16e6db4aed9904643405c5/image4.png"></div><div><div><a href="https://www.elastic.co/search-labs/blog/category/esql" rel="noopener noreferrer">ES|QL</a><a href="https://www.elastic.co/search-labs/blog/category/inside-elastic" rel="noopener noreferrer">Inside Elastic</a><a href="https://www.elastic.co/search-labs/blog/category/integrations" rel="noopener noreferrer">Integrations</a></div><h3><span>How Elasticsearch ES|QL queries files on S3 without indexing</span></h3><div><time>December 07, 2026</time><span>|</span><a href="https://www.elastic.co/search-labs/author/costin-leau" rel="noopener noreferrer">Costin Leau</a></div></div></div></div></div>
+      <nav class="page-actions" aria-label="条目操作">
+        <a class="action primary" href="https://www.elastic.co/search-labs/blog/esql-in-subquery-eval-stats" rel="noopener noreferrer">阅读原文</a>
+      </nav>
+    </article></div>
+  </main><footer class="site-footer"><div class="footer-shell"><p class="build-note">RSS 更新于 <time class="build-time" datetime="2026-12-19T17:22:43+08:00">2026年12月19日 17:22:43</time><span class="build-timezone"> · Asia/Shanghai</span></p></div></footer><button class="to-top" type="button">回顶部</button><script type="module">function e(){let e=document.documentElement,t=document.querySelector(`#theme-toggle`);t&&(t.textContent=e.classList.contains(`theme-dark`)?`浅色`:`深色`)}function t(){let e=document.querySelector(`.progress`),t=document.querySelector(`.to-top`),n=document.documentElement.scrollHeight-window.innerHeight,r=n>0?window.scrollY/n:0;e&&(e.style.width=`${r*100}%`),t?.classList.toggle(`visible`,window.scrollY>400)}function n(){e(),t()}document.addEventListener(`click`,t=>{let n=t.target;if(n instanceof Element){if(n.closest(`#theme-toggle`)){let t=document.documentElement.classList.toggle(`theme-dark`);localStorage.setItem(`rssongithub-theme`,t?`dark`:`light`),e()}else n.closest(`.to-top`)&&window.scrollTo({top:0,behavior:`smooth`})}}),window.addEventListener(`scroll`,t,{passive:!0}),document.readyState===`loading`?document.addEventListener(`DOMContentLoaded`,n,{once:!0}):n(),document.addEventListener(`astro:page-load`,n);</script></body></html>

@@ -1,0 +1,111 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><script>
+      const storedTheme = localStorage.getItem('rssongithub-theme');
+      if (storedTheme === 'dark' || storedTheme === 'light') {
+        document.documentElement.classList.toggle('theme-dark', storedTheme === 'dark');
+      }
+    </script><title>Reading the fine print: OCR and Markdown extraction, native in Elasticsearch | RssOnGithub</title><meta name="astro-view-transitions-enabled" content="true"><meta name="astro-view-transitions-fallback" content="animate"><script type="module" src="/RssOnGithub/assets/ClientRouter.astro_astro_type_script_index_0_lang.D9wns6lW.js"></script><link rel="stylesheet" href="/RssOnGithub/assets/markup.DSjEJVcX.css"><script type="module" src="/RssOnGithub/assets/page.DxxK05Nl.js"></script></head><body><div class="progress" aria-hidden="true"></div><a class="github-corner" href="https://github.com/chutian0610/RssOnGithub" aria-label="在 GitHub 查看源码"><svg width="72" height="72" viewBox="0 0 250 250" aria-hidden="true"><path d="M0,0 L115,115 L130,115 L142,142 L250,250 L250,0 Z"></path><path class="octo-arm" d="M128.3,109.0 C113.8,99.7 119.0,89.6 119.0,89.6 C122.0,82.7 120.5,78.6 120.5,78.6 C119.2,72.0 123.4,76.3 123.4,76.3 C127.3,80.9 125.5,87.3 125.5,87.3 C122.9,97.6 130.6,101.9 134.4,103.2" fill="currentColor"></path><path class="octo-body" d="M115.0,115.0 C114.9,115.1 118.7,116.5 119.8,115.4 L133.7,101.6 C136.9,99.2 139.9,98.4 142.2,98.6 C133.8,88.0 127.5,74.4 143.8,58.0 C148.5,53.4 154.0,51.2 159.7,51.0 C160.3,49.4 163.2,43.6 171.4,40.1 C171.4,40.1 176.1,42.5 178.8,56.2 C183.1,58.6 187.2,61.8 190.9,65.4 C194.5,69.0 197.7,73.2 200.1,77.6 C213.8,80.2 216.3,84.9 216.3,84.9 C212.7,93.1 206.9,96.0 205.4,96.6 C205.1,102.4 203.0,107.8 198.3,112.5 C181.9,128.9 168.3,122.5 157.7,114.1 C157.9,116.9 156.7,120.9 152.7,124.9 L141.0,136.5 C139.8,137.7 141.6,141.9 141.8,141.8 Z" fill="currentColor"></path></svg></a><header class="site-header"><div class="header-shell"><div class="header-primary"><a class="brand" href="/RssOnGithub/">RssOnGithub</a><nav class="primary-nav" aria-label="主导航"><a href="/RssOnGithub/">首页</a><a href="/RssOnGithub/sources/" class="active" aria-current="page">来源</a><a href="/RssOnGithub/archive/">归档</a></nav><button id="theme-toggle" class="theme-toggle" type="button">深色</button></div><nav class="breadcrumb" aria-label="当前位置"><ol><li><a href="/RssOnGithub/sources/elastic-search-labs.html">Elasticsearch Labs</a></li></ol></nav></div></header><main>
+    <div class="reading-shell"><article class="entry">
+      <p class="reading-meta"><span>Elasticsearch Labs</span><time datetime="2026-11-23">2026-11-23</time></p>
+      <h1>Reading the fine print: OCR and Markdown extraction, native in Elasticsearch</h1>
+      <div class="reading-summary"><p>Document extraction turns a PDF, an image or a web page into clean Markdown in one inference call, and it keeps tables as HTML and formulas as LaTeX so you can index the result for semantic search or pass it to an agent.</p></div>
+      <div class="article-body"><div><div><p>Get hands-on with Elasticsearch: Dive into our sample notebooks in the <a href="https://github.com/elastic/elasticsearch-labs?tab=readme-ov-file" rel="noopener noreferrer">Elasticsearch Labs repo</a>, start a <a href="https://www.elastic.co/cloud/cloud-trial-overview" rel="noopener noreferrer">free cloud trial</a>, or try Elastic on your<a href="https://github.com/elastic/start-local" rel="noopener noreferrer"> local machine now</a>.</p></div><div></div><div><p><a href="https://elastic.co/elasticsearch" rel="noopener noreferrer">Elasticsearch</a> can now turn PDFs, scanned pages, images, and web pages into clean Markdown, with one <a href="https://www.elastic.co/docs/explore-analyze/elastic-inference" rel="noopener noreferrer">inference</a> call. The new <code>document_extraction</code> task type in <a href="https://www.elastic.co/docs/explore-analyze/elastic-inference/eis" rel="noopener noreferrer">Elastic Inference Service (EIS)</a> provides access to Jina Reader capabilities through a preconfigured <code>.jina-reader</code> <a href="https://www.elastic.co/docs/explore-analyze/elastic-inference/inference-api" rel="noopener noreferrer">inference endpoint</a>. You can send a URL or a Base64 file and get Markdown back. At the core of the document_extraction is the recently released<a href="https://jina.ai/models/jina-ocr-v1/" rel="noopener noreferrer"> jina-ocr-v1</a>, which is currently the<a href="https://huggingface.co/datasets/allenai/olmOCR-bench?leaderboard_base_model=true&amp;leaderboard_task_id=overall" rel="noopener noreferrer"> highest rated optical character recognition (OCR) model on the olmOCR-bench under 600 million active parameters</a>. Scans, tables, and formulas in more than 100 languages come back readable. Tables return as HTML, and formulas come back as LaTeX. The document_extraction handles format conversion and multipage documents, up to 35 pages per request. On <a href="https://www.elastic.co/docs/explore-analyze/elastic-inference/eis" rel="noopener noreferrer">EIS</a>, billing and authentication are managed for you, as is scaling. Store the resulting Markdown to a <a href="https://www.elastic.co/search-labs/blog/semantic-search-simplified-semantic-text" rel="noopener noreferrer"><code>semantic_text</code></a> field, for <span>embedding</span>, or to a <a href="https://www.elastic.co/search-labs/blog/semantic-field-multimodal-search-elasticsearch" rel="noopener noreferrer"><code>semantic field</code></a>, if you’re incorporating other modalities, such as images from the documents. The extracted content can be indexed into Elasticsearch and embedded for<a href="https://www.elastic.co/search-labs/blog/hybrid-search-elasticsearch" rel="noopener noreferrer"> semantic and hybrid search</a><a href="https://www.elastic.co/search-labs/blog/context-engineering-for-agents" rel="noopener noreferrer"> or context engineering for agents</a>, as well as<a href="https://www.elastic.co/search-labs/blog/ai-index-building-context-agents" rel="noopener noreferrer"> AI indices</a>. It can then be used in AI search and <a href="https://www.elastic.co/search-labs/blog/rag-pipeline-scanned-pdf-jina-ocr" rel="noopener noreferrer">retrieval augmented generation (RAG) applications</a>. <code>document_extraction</code> is in technical preview in Elasticsearch 9.6 and is available for all Enterprise subscriptions as part of EIS.</p><p>Using <code>document_extraction</code> through EIS consumes <a href="https://www.elastic.co/docs/deploy-manage/cloud-organization/billing/ecu" rel="noopener noreferrer">Elastic Consumption Units (ECUs)</a>. <code>document_extraction</code> is available for Elastic Cloud Hosted and Elastic <a href="https://www.elastic.co/cloud/serverless" rel="noopener noreferrer">Serverless</a> deployments, as well as Elastic Self-Managed deployments with Cloud Connect. Pricing is $0.075 per 1 million tokens. OCR and other specialized extraction modes may increase <span>token</span> consumption rates (for example, 40x for OCR).&nbsp;</p><h2>The difference between document_extraction and directly calling jina-ocr-v1on EIS</h2><p>In September 2026, we launched <a href="https://www.elastic.co/search-labs/blog/ocr-model-jina-ocr-v1-document-parsing" rel="noopener noreferrer">jina-ocr-v1 as a managed model</a> on EIS. document_extraction provides similar capabilities, along with support for inputs like URLs, PDFs, documents, and images via a single <span>endpoint</span>. There are differences, however, and you may wish to choose one or the other, depending on your use case. Using jina-ocr-v1 directly is suitable when you require reading text from images or scans with low <span>latency</span>. document_extraction provides a wider set of capabilities for managing different formats and <span>document</span> sizes when powerful OCR capabilities aren’t needed.</p><h2>Create a document extraction inference endpoint</h2><p>Every Elasticsearch deployment with access to EIS includes a preconfigured <code>.jina-reader</code> endpoint, so you can start right away, as shown in the following examples.</p><p>If you use the same settings frequently, you can define your own endpoint with these settings preconfigured. For example, the code below creates a Jina Reader endpoint that always uses the <code>pdf+</code> setting, so you don’t have to specify changes from the preset for each request:</p><div><pre><code>PUT _inference/document_extraction/my-reader
+{
+  "service": "elastic",
+  "service_settings": {
+    "model_id": "jina-reader"
+  },
+  "task_settings": {
+    "parameters": {
+      "preset": "pdf+"
+    }
+  }
+}</code></pre></div><h2>Convert a web page to Markdown</h2><p>The simplest case is turning a web page into clean Markdown. When you pass the endpoint a URL, it fetches and renders the page, stripping the navigation and boilerplate, and then returns the content. </p><div><pre><code>POST _inference/document_extraction/.jina-reader
+{
+  "input": [
+    {
+      "content": {
+        "type": "html",
+        "format": "url",
+        "value": "https://example.com/"
+      }
+    }
+  ]
+}</code></pre></div><h2>Pass a URL instead of uploading the file</h2><p>You don’t have to download a document first. Each content type takes a type and a format, and for most of them, you can pass a URL to a public website or file instead of the document itself:&nbsp;</p><div><table><thead><tr><th><p><strong>Content type</strong></p></th><th><p><code><strong>type</strong></code></p></th><th><p><strong>Supported </strong><code><strong>format</strong></code></p></th><th><p><strong>Notes</strong></p></th></tr></thead><tbody><tr><td><p>Web page</p></td><td><p><code>html</code></p></td><td><p><code>url</code> only</p></td><td><p> Fetches and renders the page</p></td></tr><tr><td><p>PDF</p></td><td><p><code>pdf</code></p></td><td><p><code>url</code>, <code>base64</code></p></td><td><p>Up to 35 pages per request</p></td></tr><tr><td><p>Image</p></td><td><p><code>image</code></p></td><td><p><code>url</code>, <code>base64</code></p></td><td><p>Scanned pages, photos, screenshots</p></td></tr></tbody></table></div><p>Passing a URL keeps the request small and the documents out of Elasticsearch until you index the extracted content.</p><h2>Choose between text extraction and OCR</h2><p>document_extraction has several extraction pipelines. Fast text extraction works on HTML pages and on the text layers embedded in PDFs. For higher quality results, you can have the document fully rendered and processed by <code>jina-ocr-v1</code>. Additional options control the process. (For a list, see the<a href="https://www.elastic.co/docs/explore-analyze/elastic-inference/eis#document-extraction-on-eis" rel="noopener noreferrer"> Elastic documentation</a>.) The main choice is between text extraction and <code>jina-ocr-v1</code>, and text extraction is the default:</p><div><pre><code>POST _inference/document_extraction/.jina-reader
+{
+  "input": [
+    {
+      "content": {
+        "type": "html",
+        "format": "url",
+        "value": "https://elastic.co/"
+      }
+    }
+  ]
+}</code></pre></div><p>To use <code>jina-ocr-v1</code>, set a preset in the <code>parameters</code> object of the optional <code>task_settings</code> field, as described in <a href="https://www.elastic.co/docs/explore-analyze/elastic-inference/eis#document-extraction-parameters" rel="noopener noreferrer">Change how documents are extracted</a>:</p><div><pre><code>POST _inference/document_extraction/.jina-reader
+{
+  "input": [
+    {
+      "content": {
+        "type": "html",
+        "format": "url",
+        "value": "https://elastic.co/"
+      }
+    }
+  ],
+  "task_settings": {
+    "parameters": {
+      "preset": "ocr"
+    }
+  }
+}</code></pre></div><h2>Extract text from an image</h2><p>Extracting text from an image is straightforward with the new <code>document_extraction</code> task type:</p><div><pre><code>POST _inference/document_extraction/.jina-reader
+{
+  "input": [
+    {
+      "content": {
+        "type": "image",
+        "format": "base64",
+        "value": "data:image/png;base64,&lt;base64-encoded image&gt;"
+      }
+    }
+  ]
+}</code></pre></div><p>Example image:</p><figure><img alt="Handwritten cursive verse on lined paper, the input image for OCR document extraction in Elasticsearch" src="https://images.contentstack.io/v3/assets/bltefdd0b53724fa2ce/bltec4f4e2a20c74801/6b02e8aa4499b49402512226/image5.png"></figure><p>Extracted Markdown:</p><div><pre><code>Good King Wenceslas looked out,
+On the Feast of Stephen,
+When the snow lay round about,
+Deep and crisp and even;
+Brightly shone the moon that night,
+Though the frost was cruel,
+When a poor man came in sight,
+Gathering winter fuel.</code></pre></div><h2>Convert PDFs to Markdown</h2><h3>Convert a single-page PDF to Markdown</h3><p>Most PDFs are born digital. They come from word processors or other office software and contain an embedded text layer, so the content can be extracted directly without OCR. This is the easiest way to process a PDF with document_extraction in EIS.</p><div><pre><code>POST _inference/document_extraction/.jina-reader
+{
+  "input": [
+    {
+      "content": {
+        "type": "pdf",
+        "format": "url",
+        "value": "https://pdfobject.com/pdf/sample.pdf"
+      }
+    }
+  ]
+}</code></pre></div><h3>Convert a multipage scanned PDF with OCR</h3><p>Scanned documents and PDFs with complex layouts, like the jina-ocr-v1 paper below, need a more powerful pipeline. Here, we use the <code>pdf+</code> preset, which combines layout detection with <code>jina-ocr-v1</code> and the <code>page</code> parameter to extract only the first three pages. OCR and layout pipelines bill per page. If you don’t set <code>page</code>, document_extraction extracts the first 35 pages, which is the most it handles in a single request.</p><div><pre><code>POST _inference/document_extraction/.jina-reader
+{
+  "input": [
+    {
+      "content": {
+        "type": "pdf",
+        "format": "url",
+        "value": "https://export.arxiv.org/pdf/2609.03181"
+      }
+    }
+  ],
+  "task_settings": {
+    "parameters": {
+      "preset": "pdf+",
+      "page": "1-3"
+    }
+  }
+}</code></pre></div><h2>Get started with document extraction in Elasticsearch 9.6</h2><p>Ready to get started? Document_extraction is available in technical preview as part of Elasticsearch 9.6, <a href="https://cloud.elastic.co/registration" rel="noopener noreferrer">now available on Elastic Cloud</a>.</p></div><div><p>How helpful was this content?</p><div><div><span><span>😕</span></span><span>Not helpful</span></div><div><span><span>😐</span></span><span>Somewhat helpful</span></div><div><span><span>😊</span></span><span>Very helpful</span></div></div><span></span></div><div><div><a href="https://discuss.elastic.co/c/elastic-community-ecosystem/elastic-labs/101" rel="noopener noreferrer"><span>Report an issue</span><span></span></a></div></div><div></div><div></div><h3><span>Related Content</span></h3><div><a href="https://www.elastic.co/search-labs/blog/jina-embeddings-v5-microsoft-foundry" rel="noopener noreferrer"><span>4 modalities, 100+ languages, 1 vector space: Jina Embeddings v5 in Microsoft Foundry</span></a><div><img alt="" src="https://static-www.elastic.co/v3/assets/bltefdd0b53724fa2ce/blt1709fc0b3e294667/6b00503fdae41d00f9c75617/jina-embeddings-v5-microsoft-foundry.jpg"></div><div><div><a href="https://www.elastic.co/search-labs/blog/category/jina-ai" rel="noopener noreferrer">Jina AI</a><a href="https://www.elastic.co/search-labs/blog/category/vector-database" rel="noopener noreferrer">Vector Database</a><a href="https://www.elastic.co/search-labs/blog/category/integrations" rel="noopener noreferrer">Integrations</a></div><h3><span>4 modalities, 100+ languages, 1 vector space: Jina Embeddings v5 in Microsoft Foundry</span></h3><div><time>November 20, 2026</time><span>|</span><a href="https://www.elastic.co/search-labs/author/sa-zhang" rel="noopener noreferrer">Sa Zhang</a><span>|</span><span><a href="https://www.elastic.co/search-labs/blog/document-extraction-pdf-markdown-elasticsearch#" rel="noopener noreferrer"><span>+2</span></a></span></div></div></div><div><a href="https://www.elastic.co/search-labs/blog/jina-reranker-candidate-pool-size" rel="noopener noreferrer"><span>Too much of a good thing: Why 20 candidates beat 200 when reranking search results</span></a><div><img alt="" src="https://static-www.elastic.co/v3/assets/bltefdd0b53724fa2ce/blt38180b38e146c56f/6af6ea528cd52f2752d72f19/elastic-jina-reranker-illustration.png"></div><div><div><a href="https://www.elastic.co/search-labs/blog/category/jina-ai" rel="noopener noreferrer">Jina AI</a><a href="https://www.elastic.co/search-labs/blog/category/relevance" rel="noopener noreferrer">Relevance</a><a href="https://www.elastic.co/search-labs/blog/category/ml-research" rel="noopener noreferrer">ML Research</a></div><h3><span>Too much of a good thing: Why 20 candidates beat 200 when reranking search results</span></h3><div><time>November 13, 2026</time><span>|</span><a href="https://www.elastic.co/search-labs/author/scott-martens" rel="noopener noreferrer">Scott Martens</a><span>|</span><span><a href="https://www.elastic.co/search-labs/blog/document-extraction-pdf-markdown-elasticsearch#" rel="noopener noreferrer"><span>+1</span></a></span></div></div></div><div><a href="https://www.elastic.co/search-labs/blog/rag-pipeline-scanned-pdf-jina-ocr" rel="noopener noreferrer"><span>56 scanned pages to a cited answer in 5 minutes: RAG pipeline for the documents search cannot read</span></a><div><img alt="" src="https://static-www.elastic.co/v3/assets/bltefdd0b53724fa2ce/blt9297ed11a10209d8/6ad9e58b7f526391da83e0e2/image8.jpg"></div><div><div><a href="https://www.elastic.co/search-labs/blog/category/jina-ai" rel="noopener noreferrer">Jina AI</a><a href="https://www.elastic.co/search-labs/blog/category/hybrid-search" rel="noopener noreferrer">Hybrid Search</a><a href="https://www.elastic.co/search-labs/blog/category/vector-database" rel="noopener noreferrer">Vector Database</a></div><h3><span>56 scanned pages to a cited answer in 5 minutes: RAG pipeline for the documents search cannot read</span></h3><div><time>October 22, 2026</time><span>|</span><a href="https://www.elastic.co/search-labs/author/ben-amin-york-jr" rel="noopener noreferrer">Ben-Amin York Jr.</a></div></div></div><div><a href="https://www.elastic.co/search-labs/blog/ai-video-search-jina-embeddings" rel="noopener noreferrer"><span>AI video search with Elasticsearch and Jina: Find the exact seconds of footage you need</span></a><div><img alt="" src="https://static-www.elastic.co/v3/assets/bltefdd0b53724fa2ce/blt3af9cdd3ea72507e/6aab69abafd9a85814122074/unnamed.jpg"></div><div><div><a href="https://www.elastic.co/search-labs/blog/category/vector-database" rel="noopener noreferrer">Vector Database</a><a href="https://www.elastic.co/search-labs/blog/category/jina-ai" rel="noopener noreferrer">Jina AI</a><a href="https://www.elastic.co/search-labs/blog/category/ai" rel="noopener noreferrer">AI</a></div><h3><span>AI video search with Elasticsearch and Jina: Find the exact seconds of footage you need</span></h3><div><time>September 18, 2026</time><span>|</span><a href="https://www.elastic.co/search-labs/author/jd-armada" rel="noopener noreferrer">JD Armada</a></div></div></div><div><a href="https://www.elastic.co/search-labs/blog/ocr-model-jina-ocr-v1-document-parsing" rel="noopener noreferrer"><span> jina-ocr-v1: One OCR model for layout, tables, math and 100+ languages</span></a><div><img alt="" src="https://static-www.elastic.co/v3/assets/bltefdd0b53724fa2ce/blt4fdf97c03d008f70/6aaba324e96fa620177b67f8/image7.png"></div><div><div><a href="https://www.elastic.co/search-labs/blog/category/jina-ai" rel="noopener noreferrer">Jina AI</a><a href="https://www.elastic.co/search-labs/blog/category/ai-tools" rel="noopener noreferrer">AI Tools </a></div><h3><span> jina-ocr-v1: One OCR model for layout, tables, math and 100+ languages</span></h3><div><time>September 17, 2026</time><span>|</span><a href="https://www.elastic.co/search-labs/author/scott-martens" rel="noopener noreferrer">Scott Martens</a></div></div></div></div></div>
+      <nav class="page-actions" aria-label="条目操作">
+        <a class="action primary" href="https://www.elastic.co/search-labs/blog/document-extraction-pdf-markdown-elasticsearch" rel="noopener noreferrer">阅读原文</a>
+      </nav>
+    </article></div>
+  </main><footer class="site-footer"><div class="footer-shell"><p class="build-note">RSS 更新于 <time class="build-time" datetime="2026-12-19T17:22:43+08:00">2026年12月19日 17:22:43</time><span class="build-timezone"> · Asia/Shanghai</span></p></div></footer><button class="to-top" type="button">回顶部</button><script type="module">function e(){let e=document.documentElement,t=document.querySelector(`#theme-toggle`);t&&(t.textContent=e.classList.contains(`theme-dark`)?`浅色`:`深色`)}function t(){let e=document.querySelector(`.progress`),t=document.querySelector(`.to-top`),n=document.documentElement.scrollHeight-window.innerHeight,r=n>0?window.scrollY/n:0;e&&(e.style.width=`${r*100}%`),t?.classList.toggle(`visible`,window.scrollY>400)}function n(){e(),t()}document.addEventListener(`click`,t=>{let n=t.target;if(n instanceof Element){if(n.closest(`#theme-toggle`)){let t=document.documentElement.classList.toggle(`theme-dark`);localStorage.setItem(`rssongithub-theme`,t?`dark`:`light`),e()}else n.closest(`.to-top`)&&window.scrollTo({top:0,behavior:`smooth`})}}),window.addEventListener(`scroll`,t,{passive:!0}),document.readyState===`loading`?document.addEventListener(`DOMContentLoaded`,n,{once:!0}):n(),document.addEventListener(`astro:page-load`,n);</script></body></html>
