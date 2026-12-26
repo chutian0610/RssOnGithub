@@ -1,0 +1,313 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><script>
+      const storedTheme = localStorage.getItem('rssongithub-theme');
+      if (storedTheme === 'dark' || storedTheme === 'light') {
+        document.documentElement.classList.toggle('theme-dark', storedTheme === 'dark');
+      }
+    </script><title>AWS Nitro vs 阿里云 CIPU：云网络卸载架构对比 | RssOnGithub</title><meta name="astro-view-transitions-enabled" content="true"><meta name="astro-view-transitions-fallback" content="animate"><script type="module" src="/RssOnGithub/assets/ClientRouter.astro_astro_type_script_index_0_lang.D9wns6lW.js"></script><link rel="stylesheet" href="/RssOnGithub/assets/markup.DSjEJVcX.css"><script type="module" src="/RssOnGithub/assets/page.DxxK05Nl.js"></script></head><body><div class="progress" aria-hidden="true"></div><a class="github-corner" href="https://github.com/chutian0610/RssOnGithub" aria-label="在 GitHub 查看源码"><svg width="72" height="72" viewBox="0 0 250 250" aria-hidden="true"><path d="M0,0 L115,115 L130,115 L142,142 L250,250 L250,0 Z"></path><path class="octo-arm" d="M128.3,109.0 C113.8,99.7 119.0,89.6 119.0,89.6 C122.0,82.7 120.5,78.6 120.5,78.6 C119.2,72.0 123.4,76.3 123.4,76.3 C127.3,80.9 125.5,87.3 125.5,87.3 C122.9,97.6 130.6,101.9 134.4,103.2" fill="currentColor"></path><path class="octo-body" d="M115.0,115.0 C114.9,115.1 118.7,116.5 119.8,115.4 L133.7,101.6 C136.9,99.2 139.9,98.4 142.2,98.6 C133.8,88.0 127.5,74.4 143.8,58.0 C148.5,53.4 154.0,51.2 159.7,51.0 C160.3,49.4 163.2,43.6 171.4,40.1 C171.4,40.1 176.1,42.5 178.8,56.2 C183.1,58.6 187.2,61.8 190.9,65.4 C194.5,69.0 197.7,73.2 200.1,77.6 C213.8,80.2 216.3,84.9 216.3,84.9 C212.7,93.1 206.9,96.0 205.4,96.6 C205.1,102.4 203.0,107.8 198.3,112.5 C181.9,128.9 168.3,122.5 157.7,114.1 C157.9,116.9 156.7,120.9 152.7,124.9 L141.0,136.5 C139.8,137.7 141.6,141.9 141.8,141.8 Z" fill="currentColor"></path></svg></a><header class="site-header"><div class="header-shell"><div class="header-primary"><a class="brand" href="/RssOnGithub/">RssOnGithub</a><nav class="primary-nav" aria-label="主导航"><a href="/RssOnGithub/">首页</a><a href="/RssOnGithub/sources/" class="active" aria-current="page">来源</a><a href="/RssOnGithub/archive/">归档</a></nav><button id="theme-toggle" class="theme-toggle" type="button">深色</button></div><nav class="breadcrumb" aria-label="当前位置"><ol><li><a href="/RssOnGithub/sources/plantegg.html">plantegg</a></li></ol></nav></div></header><main>
+    <div class="reading-shell"><article class="entry">
+      <p class="reading-meta"><span>plantegg</span><time datetime="2026-12-20">2026-12-20</time></p>
+      <h1>AWS Nitro vs 阿里云 CIPU：云网络卸载架构对比</h1>
+      
+      <div class="article-body"><h2>一句话总结</h2><p>AWS Nitro 和阿里云 CIPU 解决的是同一个问题：把网络/存储/管理从宿主机 CPU 上卸载下来，让主 CPU 100% 卖给客户。但技术路线完全不同：**Nitro 是自研 ASIC 硬件卡，CIPU 是跑 Linux 的通用 Intel CPU 卡(当然现在也部分实现了自己的ASIC卡)。</p>
+<h2>背景：为什么要卸载</h2><p>传统 KVM 虚拟化架构中，宿主机需要预留几个 CPU 核来跑网络转发（vSwitch）、云盘 I/O、管理面等逻辑。这意味着：</p>
+<ul>
+<li>一台 96 核的物理机，可能只能卖 88~90 核给客户</li>
+<li>预留核的网络/存储处理和客户 VM 争抢 CPU 和内存带宽</li>
+<li>裸金属实例（bare metal）无法实现，因为没地方跑网络/存储虚拟化</li>
+</ul>
+<p>解决思路：在主板上加一块专用硬件，把网络/存储/管理全部卸载上去。</p>
+<figure><table><tbody><tr><td><pre><span>1</span><br><span>2</span><br><span>3</span><br><span>4</span><br><span>5</span><br><span>6</span><br><span>7</span><br><span>8</span><br><span>9</span><br><span>10</span><br><span>11</span><br><span>12</span><br></pre></td><td><pre><span>传统架构：                          卸载架构（Nitro / CIPU）：</span><br><span>┌──────────────┐                   ┌──────────────┐</span><br><span>│   客户 VM    │                   │   客户 VM    │</span><br><span>├──────────────┤                   ├──────────────┤</span><br><span>│ vSwitch/网络  │ ← 吃主 CPU       │              │ ← 主 CPU 全给客户</span><br><span>│ 存储虚拟化    │                   │              │</span><br><span>│ 管理面       │                   └──────┬───────┘</span><br><span>├──────────────┤                          │ PCIe</span><br><span>│ 预留 N 个核   │                   ┌──────┴───────┐</span><br><span>└──────────────┘                   │ 专用卡/芯片    │</span><br><span>                                   │ (Nitro/CIPU) │</span><br><span>                                   └──────────────┘</span><br></pre></td></tr></tbody></table></figure>
+
+<h2>AWS Nitro 架构</h2><h3>组成</h3><p>Nitro 是 AWS 自研的一套专用硬件 + 轻量软件组合：</p>
+<table>
+<thead>
+<tr>
+<th>组件</th>
+<th>职责</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>Nitro VPC Card</strong></td>
+<td>VPC 网络：封包/解包、安全组、路由、连接跟踪、限速</td>
+</tr>
+<tr>
+<td><strong>Nitro EBS Card</strong></td>
+<td>远端块存储 I/O（NVMe over Fabrics），含硬件加密</td>
+</tr>
+<tr>
+<td><strong>Nitro Storage Card</strong></td>
+<td>本地 NVMe 实例存储加速</td>
+</tr>
+<tr>
+<td><strong>Nitro Controller</strong></td>
+<td>卡间协调、管理面</td>
+</tr>
+<tr>
+<td><strong>Nitro Security Chip</strong></td>
+<td>硬件信任根，拦截所有 BIOS/固件写入，禁止任何人员访问（含 AWS 员工）</td>
+</tr>
+<tr>
+<td><strong>Nitro Hypervisor</strong></td>
+<td>极轻量 KVM，仅管 CPU/内存分配，接近裸金属性能</td>
+</tr>
+</tbody></table>
+<p>关键设计：<strong>多张专用卡各司其职</strong>，网络、存储、安全分开处理，互不干扰。</p>
+<h3>版本演进</h3><table>
+<thead>
+<tr>
+<th>版本</th>
+<th>代表实例</th>
+<th>网络带宽</th>
+<th>关键特性</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>v2</td>
+<td>C5, M5</td>
+<td>~25 Gbps</td>
+<td>ENA 基础网络卸载</td>
+</tr>
+<tr>
+<td>v3</td>
+<td>C5n, R5n</td>
+<td>100 Gbps</td>
+<td>传输中加密</td>
+</tr>
+<tr>
+<td>v4</td>
+<td>C6i, M6i</td>
+<td>100-170 Gbps</td>
+<td>ENA Express 低延迟、RDMA</td>
+</tr>
+<tr>
+<td>v5</td>
+<td>C7g, M7i</td>
+<td>200 Gbps</td>
+<td>Graviton ARM 支持</td>
+</tr>
+<tr>
+<td><strong>v6</strong></td>
+<td><strong>C8, M8, R8</strong></td>
+<td><strong>400 Gbps</strong></td>
+<td><strong>TCP 连接跟踪超时降至 350s</strong></td>
+</tr>
+</tbody></table>
+<h2>阿里云 CIPU（神龙/Moc 卡）架构</h2><h3>组成</h3><p>CIPU 本质是一块插在宿主机主板上的 <strong>Intel x86 PCIe 卡</strong>，跑完整 Linux：</p>
+<table>
+<thead>
+<tr>
+<th>组件</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>CPU</strong></td>
+<td>Intel Xeon D 系列（如 D-1633N，8~12 核）</td>
+</tr>
+<tr>
+<td><strong>内存</strong></td>
+<td>16~32 GB</td>
+</tr>
+<tr>
+<td><strong>OS</strong></td>
+<td>完整 Linux，可 SSH 登录</td>
+</tr>
+<tr>
+<td><strong>网络进程</strong></td>
+<td>dpdkavs（DPDK + Ali Virtual Switch）</td>
+</tr>
+<tr>
+<td><strong>存储进程</strong></td>
+<td>td_connector（盘古云盘客户端）</td>
+</tr>
+<tr>
+<td><strong>其他</strong></td>
+<td>java、python 等管理进程</td>
+</tr>
+</tbody></table>
+<p>关键设计：<strong>单卡集成</strong>，网络和存储都是卡上的进程，共享 CPU 和内存。</p>
+<h3>版本演进</h3><table>
+<thead>
+<tr>
+<th>版本</th>
+<th>架构特点</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Moc 1.0</td>
+<td>单块 Intel CPU 卡，基础卸载</td>
+</tr>
+<tr>
+<td><strong>Moc 2.0</strong></td>
+<td>PCIe 只对应固定一个 RC，跨 socket 存在延时和带宽问题</td>
+</tr>
+<tr>
+<td><strong>CIPU 1.0</strong></td>
+<td>每个 PCIe 各自对应一个 socket，解决跨 socket 问题，降低延时</td>
+</tr>
+</tbody></table>
+<h2>网络实现对比：核心差异</h2><h3>数据面：硬件 ASIC vs 软件 DPDK</h3><p>这是两者最本质的区别：</p>
+<figure><table><tbody><tr><td><pre><span>1</span><br><span>2</span><br><span>3</span><br><span>4</span><br><span>5</span><br><span>6</span><br><span>7</span><br><span>8</span><br><span>9</span><br></pre></td><td><pre><span>AWS Nitro（硬件路线）：</span><br><span>  网络包 → [物理网卡] → [Nitro VPC Card ASIC] → VM</span><br><span>                         硬件做封包/解包/安全组/连接跟踪</span><br><span>                         零 CPU 开销，延迟确定性强</span><br><span></span><br><span>阿里云 CIPU（软件路线跑在独立 CPU 上）：</span><br><span>  网络包 → [物理网卡] → [CIPU 上的 dpdkavs 进程] → VM</span><br><span>                         DPDK 轮询 + 用户态软件转发</span><br><span>                         用 CPU 核换吞吐，灵活但有 CPU 瓶颈</span><br></pre></td></tr></tbody></table></figure>
+
+<h3>全维度对比</h3><table>
+<thead>
+<tr>
+<th>维度</th>
+<th>AWS Nitro</th>
+<th>阿里云 CIPU/Moc 卡</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>硬件形态</strong></td>
+<td>自研 ASIC 定制芯片，多张专用卡</td>
+<td>通用 Intel Xeon D CPU，单卡集成</td>
+</tr>
+<tr>
+<td><strong>网络数据面</strong></td>
+<td><strong>硬件 ASIC</strong> 处理，ENA 驱动直通</td>
+<td><strong>DPDK + 软件 vSwitch</strong>（dpdkavs）</td>
+</tr>
+<tr>
+<td><strong>安全组/ACL</strong></td>
+<td>硬件实现，连接跟踪在 ASIC 中</td>
+<td>软件实现（avs-acl 命令控制）</td>
+</tr>
+<tr>
+<td><strong>连接跟踪</strong></td>
+<td>硬件级，Nitrov6 默认 TCP 350s</td>
+<td>软件级，在 dpdkavs 中实现</td>
+</tr>
+<tr>
+<td><strong>限速/QoS</strong></td>
+<td>硬件卡内完成</td>
+<td>软件：vswctl/iohub-hqos</td>
+</tr>
+<tr>
+<td><strong>卡上 OS</strong></td>
+<td><strong>无通用 OS</strong>，固件级运行，不可 SSH</td>
+<td><strong>完整 Linux</strong>，可 SSH、top、调试</td>
+</tr>
+<tr>
+<td><strong>安全边界</strong></td>
+<td>Security Chip 硬件信任根，禁止所有人访问</td>
+<td>通用 Linux，运维可 SSH 登录</td>
+</tr>
+<tr>
+<td><strong>带宽上限</strong></td>
+<td>Nitrov6 单卡 <strong>400 Gbps</strong></td>
+<td>取决于 Intel CPU + DPDK 吞吐能力</td>
+</tr>
+<tr>
+<td><strong>迭代速度</strong></td>
+<td>慢（需要流片）</td>
+<td>快（软件升级即可）</td>
+</tr>
+<tr>
+<td><strong>可观测性</strong></td>
+<td>只能通过 AWS API 查询</td>
+<td>可 SSH 到卡上直接看进程和连接表</td>
+</tr>
+</tbody></table>
+<h2>路线选择的 Trade-off</h2><h3>Nitro（硬件 ASIC 路线）</h3><p><strong>优势：</strong></p>
+<ul>
+<li>性能天花板极高（400 Gbps），延迟确定性强</li>
+<li>零 CPU 开销，网络处理不会与其他功能争抢资源</li>
+<li>安全隔离强，攻击面极小</li>
+</ul>
+<p><strong>劣势：</strong></p>
+<ul>
+<li>迭代慢，每次改动需要流片</li>
+<li>出问题排查难（无法 SSH，只能通过 API 间接查询）</li>
+<li>默认参数变更影响大且隐蔽（如 Nitrov6 的 350s 超时）</li>
+</ul>
+<h3>CIPU（软件 + 独立 CPU 路线）</h3><p><strong>优势：</strong></p>
+<ul>
+<li>迭代快，软件升级即可，不需要流片</li>
+<li>可观测性强，SSH 上去直接调试，top/tcpdump/strace 随便用</li>
+<li>灵活性高，可以跑任意进程（java、python 等管理服务）</li>
+</ul>
+<p><strong>劣势：</strong></p>
+<ul>
+<li>网络吞吐受限于通用 CPU 算力，天花板低于 ASIC</li>
+<li>卡上多进程共享资源（dpdkavs + td_connector + java + python），存在竞争</li>
+<li>安全边界弱，可 SSH = 可攻击面</li>
+</ul>
+<h2>实战案例：Nitrov6 连接跟踪 350s 超时</h2><p>这次对比分析的直接起因是我们踩的一个坑：业务迁移到 AWS 第 8 代 EC2 实例后，Java 服务访问跨机房 MySQL 出现批量连接超时。</p>
+<p><strong>根因</strong>：Nitrov6 的 <strong>硬件连接跟踪</strong> 将 TCP Established 默认超时从 432000s（5 天）降至 350s。连接空闲超过 350 秒后，ENI 上的连接跟踪条目被清除，后续数据包被安全组静默丢弃——不发 RST，应用层完全无感知。</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Nitro (AWS)</th>
+<th>CIPU (阿里云)</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>连接跟踪实现</td>
+<td><strong>硬件 ASIC</strong>，参数通过 API/控制台调整</td>
+<td><strong>软件</strong>（dpdkavs），参数通过 avs-acl 命令调整</td>
+</tr>
+<tr>
+<td>默认超时变更</td>
+<td>Nitrov6 硬件级改为 350s，影响大且隐蔽</td>
+<td>软件配置，运维可直接在卡上查看和修改</td>
+</tr>
+<tr>
+<td>排查难度</td>
+<td>高：只能通过 AWS API 查询 ENI 配置</td>
+<td>低：SSH 到卡上直接看 dpdkavs 连接表</td>
+</tr>
+</tbody></table>
+<p>这个案例很好地说明了硬件卸载的双刃剑性质：性能好，但出问题时排查成本高，默认参数变更可能造成难以预料的影响。</p>
+<p>详细分析见：<a href="https://plantegg.github.io/2026/12/20/AWS-Nitro-vs-%E9%98%BF%E9%87%8C%E4%BA%91CIPU-%E7%BD%91%E7%BB%9C%E5%8D%B8%E8%BD%BD%E6%9E%B6%E6%9E%84%E5%AF%B9%E6%AF%94/AWS-HikariCP-%E8%BF%9E%E6%8E%A5%E8%B6%85%E6%97%B6%E6%A0%B9%E5%9B%A0%E5%88%86%E6%9E%90.md" rel="noopener noreferrer">AWS-HikariCP-连接超时根因分析</a></p>
+<h2>总结</h2><table>
+<thead>
+<tr>
+<th></th>
+<th>AWS Nitro</th>
+<th>阿里云 CIPU</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>一句话</td>
+<td>自研 ASIC 硬件卸载</td>
+<td>通用 Intel CPU 跑软件卸载</td>
+</tr>
+<tr>
+<td>技术路线</td>
+<td>硬件定义网络</td>
+<td>软件定义网络（跑在独立硬件上）</td>
+</tr>
+<tr>
+<td>性能天花板</td>
+<td>极高（400 Gbps）</td>
+<td>受限于通用 CPU</td>
+</tr>
+<tr>
+<td>灵活性</td>
+<td>低（要流片）</td>
+<td>高（软件升级）</td>
+</tr>
+<tr>
+<td>可观测性</td>
+<td>差（API only）</td>
+<td>强（SSH + 全套 Linux 工具）</td>
+</tr>
+<tr>
+<td>安全性</td>
+<td>极强（硬件隔离）</td>
+<td>较弱（通用 OS）</td>
+</tr>
+<tr>
+<td>商业包装</td>
+<td>Nitro System</td>
+<td>CIPU（本质是 Moc 卡）</td>
+</tr>
+</tbody></table>
+
+    </div>
+      <nav class="page-actions" aria-label="条目操作">
+        <a class="action primary" href="https://plantegg.github.io/2026/12/20/AWS-Nitro-vs-%E9%98%BF%E9%87%8C%E4%BA%91CIPU-%E7%BD%91%E7%BB%9C%E5%8D%B8%E8%BD%BD%E6%9E%B6%E6%9E%84%E5%AF%B9%E6%AF%94/" rel="noopener noreferrer">阅读原文</a>
+      </nav>
+    </article></div>
+  </main><footer class="site-footer"><div class="footer-shell"><p class="build-note">RSS 更新于 <time class="build-time" datetime="2026-12-26T18:13:51+08:00">2026年12月26日 18:13:51</time><span class="build-timezone"> · Asia/Shanghai</span></p></div></footer><button class="to-top" type="button">回顶部</button><script type="module">function e(){let e=document.documentElement,t=document.querySelector(`#theme-toggle`);t&&(t.textContent=e.classList.contains(`theme-dark`)?`浅色`:`深色`)}function t(){let e=document.querySelector(`.progress`),t=document.querySelector(`.to-top`),n=document.documentElement.scrollHeight-window.innerHeight,r=n>0?window.scrollY/n:0;e&&(e.style.width=`${r*100}%`),t?.classList.toggle(`visible`,window.scrollY>400)}function n(){e(),t()}document.addEventListener(`click`,t=>{let n=t.target;if(n instanceof Element){if(n.closest(`#theme-toggle`)){let t=document.documentElement.classList.toggle(`theme-dark`);localStorage.setItem(`rssongithub-theme`,t?`dark`:`light`),e()}else n.closest(`.to-top`)&&window.scrollTo({top:0,behavior:`smooth`})}}),window.addEventListener(`scroll`,t,{passive:!0}),document.readyState===`loading`?document.addEventListener(`DOMContentLoaded`,n,{once:!0}):n(),document.addEventListener(`astro:page-load`,n);</script></body></html>

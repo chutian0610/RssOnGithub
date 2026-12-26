@@ -1,0 +1,225 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><script>
+      const storedTheme = localStorage.getItem('rssongithub-theme');
+      if (storedTheme === 'dark' || storedTheme === 'light') {
+        document.documentElement.classList.toggle('theme-dark', storedTheme === 'dark');
+      }
+    </script><title>Define Kibana data views and Discover sessions as code, and ship them through CI/CD | RssOnGithub</title><meta name="astro-view-transitions-enabled" content="true"><meta name="astro-view-transitions-fallback" content="animate"><script type="module" src="/RssOnGithub/assets/ClientRouter.astro_astro_type_script_index_0_lang.D9wns6lW.js"></script><link rel="stylesheet" href="/RssOnGithub/assets/markup.DSjEJVcX.css"><script type="module" src="/RssOnGithub/assets/page.DxxK05Nl.js"></script></head><body><div class="progress" aria-hidden="true"></div><a class="github-corner" href="https://github.com/chutian0610/RssOnGithub" aria-label="在 GitHub 查看源码"><svg width="72" height="72" viewBox="0 0 250 250" aria-hidden="true"><path d="M0,0 L115,115 L130,115 L142,142 L250,250 L250,0 Z"></path><path class="octo-arm" d="M128.3,109.0 C113.8,99.7 119.0,89.6 119.0,89.6 C122.0,82.7 120.5,78.6 120.5,78.6 C119.2,72.0 123.4,76.3 123.4,76.3 C127.3,80.9 125.5,87.3 125.5,87.3 C122.9,97.6 130.6,101.9 134.4,103.2" fill="currentColor"></path><path class="octo-body" d="M115.0,115.0 C114.9,115.1 118.7,116.5 119.8,115.4 L133.7,101.6 C136.9,99.2 139.9,98.4 142.2,98.6 C133.8,88.0 127.5,74.4 143.8,58.0 C148.5,53.4 154.0,51.2 159.7,51.0 C160.3,49.4 163.2,43.6 171.4,40.1 C171.4,40.1 176.1,42.5 178.8,56.2 C183.1,58.6 187.2,61.8 190.9,65.4 C194.5,69.0 197.7,73.2 200.1,77.6 C213.8,80.2 216.3,84.9 216.3,84.9 C212.7,93.1 206.9,96.0 205.4,96.6 C205.1,102.4 203.0,107.8 198.3,112.5 C181.9,128.9 168.3,122.5 157.7,114.1 C157.9,116.9 156.7,120.9 152.7,124.9 L141.0,136.5 C139.8,137.7 141.6,141.9 141.8,141.8 Z" fill="currentColor"></path></svg></a><header class="site-header"><div class="header-shell"><div class="header-primary"><a class="brand" href="/RssOnGithub/">RssOnGithub</a><nav class="primary-nav" aria-label="主导航"><a href="/RssOnGithub/">首页</a><a href="/RssOnGithub/sources/" class="active" aria-current="page">来源</a><a href="/RssOnGithub/archive/">归档</a></nav><button id="theme-toggle" class="theme-toggle" type="button">深色</button></div><nav class="breadcrumb" aria-label="当前位置"><ol><li><a href="/RssOnGithub/sources/elastic-search-labs.html">Elasticsearch Labs</a></li></ol></nav></div></header><main>
+    <div class="reading-shell"><article class="entry">
+      <p class="reading-meta"><span>Elasticsearch Labs</span><time datetime="2026-12-07">2026-12-07</time></p>
+      <h1>Define Kibana data views and Discover sessions as code, and ship them through CI/CD</h1>
+      <div class="reading-summary"><p>Data views, and Discover sessions can now all be defined as JSON and managed as code. Kibana 9.6 adds the data views and Discover sessions APIs, plus dashboard import from JSON and single-panel export.</p></div>
+      <div class="article-body"><div><div><p>Observe, protect, and search your data with a single solution. From application monitoring to threat detection, <a href="https://www.elastic.co/kibana" rel="noopener noreferrer">Kibana</a> is your versatile platform for critical use cases. Start your <a href="https://cloud.elastic.co/registration" rel="noopener noreferrer">free 14-day trial</a> now.</p></div><div></div><div><p>The <a href="https://elastic.co/kibana" rel="noopener noreferrer">Kibana</a> data views API and the<a href="https://www.elastic.co/docs/api/doc/kibana/group/endpoint-discover-sessions" rel="noopener noreferrer"> Discover sessions</a> API are both generally available (GA) in Elastic 9.6. They join the<a href="https://www.elastic.co/search-labs/blog/dashboards-as-code-kibana-api" rel="noopener noreferrer"> Kibana Dashboards API</a>, which went GA in 9.5, so a data view, a Discover session, and the dashboard built on them can all live as JSON in one Git repository. The new data views API (version 2) is an improved version of the existing API, simplified and aligned with the new dashboard and panels APIs.&nbsp; The version 2 data view response is about 25 lines where the original returns several hundred, because it drops the field metadata that Kibana derives for itself. A Discover session holds its tabs, <a href="https://elastic.co/elasticsearch" rel="noopener noreferrer">Elasticsearch</a> <span>Query</span> Language (<a href="https://www.elastic.co/docs/explore-analyze/query-filter/languages/esql" rel="noopener noreferrer">ES|QL</a>) queries, controls, and time ranges, and it can define its data view inline so the whole session fits in one file.&nbsp;</p><p>The UI changed, too. You can now create a dashboard by importing a JSON file of up to 1 MB from the Dashboards list view and export the JSON of any single panel. Plus, you can build in Kibana and then export, commit, and import anywhere.</p><h2>What's new in 9.6&nbsp;</h2><div><table><thead><tr><th><p><strong>Feature</strong></p></th><th><p><strong>What you can do</strong></p></th><th><p><strong>Where</strong></p></th><th><p><strong>Status</strong></p></th></tr></thead><tbody><tr><td><p>Data views API (version 2)</p></td><td><p>Create, read, list, update, and delete data views with JSON</p></td><td><p><code>/api/data_views/v2</code></p></td><td><p>GA</p></td></tr><tr><td><p>Discover sessions API</p></td><td><p>Create, read, update, and delete saved Discover sessions with JSON</p></td><td><p><code>/api/discover_sessions</code></p></td><td><p>GA</p></td></tr><tr><td><p>Import dashboard</p></td><td><p>Create a dashboard from an exported JSON file</p></td><td><p><code>Dashboards list view</code></p></td><td><p>GA</p></td></tr><tr><td><p>Export panel JSON</p></td><td><p>See and export the JSON of a single panel</p></td><td><p>Panel menu</p></td><td><p>GA</p></td></tr></tbody></table></div><h2>How to manage Kibana data views as code</h2><p>A data view tells Kibana which indices to query and how to present their fields. The new data views as-code API provides a compact, readable JSON definition that you can keep in version control and reuse across environments.</p><h3>Kibana data views API endpoints and privileges</h3><div><table><thead><tr><th><p><strong>Method</strong></p></th><th><p><strong><span>Endpoint</span></strong></p></th><th><p><strong>Privilege</strong></p></th></tr></thead><tbody><tr><td><p><code>GET</code></p></td><td><p><code>/api/data_views/v2</code></p></td><td><p><code>index-pattern</code> saved object read&nbsp;</p></td></tr><tr><td><p><code>GET</code></p></td><td><p><code>/api/data_views/v2/{id}</code></p></td><td><p><code>index-pattern</code> saved object read&nbsp;</p></td></tr><tr><td><p><code>POST</code></p></td><td><p><code>/api/data_views/v2</code></p></td><td><p><code>indexPatterns:manage</code></p></td></tr><tr><td><p><code>PUT</code></p></td><td><p><code>/api/data_views/v2/{id}</code></p></td><td><p><code>indexPatterns:manage</code></p></td></tr><tr><td><p><code>DELETE</code></p></td><td><p><code>/api/data_views/v2/{id}</code></p></td><td><p><code>indexPatterns:manage</code>&nbsp;</p></td></tr></tbody></table></div><h3><strong>What changed in the Kibana data views API (version 2)</strong></h3><p>These endpoints include <code>/v2</code>existing<em> </em><code>GET /api/data_views</code> endpoint. Following is the same example for both endpoints. Compare them side by side, beginning with the existing <code>GET /api/data_views</code><em> </em>and then the new simplified <code>GET /api/data_views/v2</code><em>.</em></p><div><pre><code>// GET /api/data_views/data_view/:id
+{
+  "data_view": {
+    "id": "d3d7af60-4c81-11e8-b3d7-01146121b73d",
+    "version": "WzE1LDFd",
+    "title": "kibana_sample_data_flights",
+    "timeFieldName": "timestamp",
+    "sourceFilters": [],
+    "fieldFormats": {
+      "hour_of_day": {
+        "id": "number",
+        "params": {
+          "pattern": "00"
+        }
+      }
+    },
+    "runtimeFieldMap": {
+      "hour_of_day": {
+        "type": "long",
+        "script": {
+          "source": "emit(doc['timestamp'].value.getHour());"
+        }
+      }
+    },
+    "fieldAttrs": {},
+    "allowNoIndex": false,
+    "name": "Kibana Sample Data Flights",
+    "allowHidden": false,
+    "fields": {
+      "AvgTicketPrice": {
+        "count": 0,
+        "name": "AvgTicketPrice",
+        "type": "number",
+        "esTypes": [
+          "float"
+        ],
+        "scripted": false,
+        "searchable": true,
+        "aggregatable": true,
+        "readFromDocValues": true,
+        "format": {
+          "id": "number",
+          "params": {
+            "pattern": "$0,0.[00]"
+          }
+        },
+        "shortDotsEnable": false
+      },
+      "Cancelled": {
+        "count": 0,
+        "name": "Cancelled",
+        "type": "boolean",
+        "esTypes": [
+          "boolean"
+        ],
+        "scripted": false,
+        "searchable": true,
+        "aggregatable": true,
+        "readFromDocValues": true,
+        "format": {
+          "id": "boolean"
+        },
+        "shortDotsEnable": false
+      }
+      // other fields are omitted to keep the response size small
+    },
+    "namespaces": [
+      "default"
+    ]
+  }
+}
+// GET /api/data_views/v2/:id
+{
+  "id": "d3d7af60-4c81-11e8-b3d7-01146121b73d",
+  "data": {
+    "name": "Kibana Sample Data Flights",
+    "index_pattern": "kibana_sample_data_flights",
+    "time_field": "timestamp",
+    "allow_hidden_indices": false,
+    "field_settings": {
+      "hour_of_day": {
+        "format": {
+          "type": "number",
+          "params": {
+            "pattern": "00"
+          }
+        },
+        "type": "long",
+        "script": "emit(doc['timestamp'].value.getHour());"
+      }
+    }
+  },
+  "meta": {
+    "managed": false,
+    "version": "WzE1LDFd",
+    "spaces": [
+      "default"
+    ]
+  }
+}</code></pre></div><h3>Create a Kibana data view with <code>POST</code></h3><p>A data view in the API can be a small JSON <span>document</span>. The only required field is <code>index_pattern</code>. Following is an example that you can run in the DevTools <a href="https://www.elastic.co/docs/explore-analyze/query-filter/tools/console" rel="noopener noreferrer">console</a> using the <a href="https://www.elastic.co/docs/manage-data/ingest/sample-data" rel="noopener noreferrer">Kibana sample data logs</a>:</p><div><pre><code>POST kbn:/api/data_views/v2
+{
+  "index_pattern": "kibana_sample_data_logs",
+  "name": "Web logs",
+  "time_field": "timestamp",
+  "allow_hidden_indices": false
+}</code></pre></div><p>The response has three parts:&nbsp;</p><ul><li><p><code><strong>id</strong></code><strong>.</strong> The ID assigned by Kibana.</p></li><li><p><code><strong>data</strong></code><strong>.</strong><em> </em>The saved data view definition.</p></li><li><p><code><strong>meta</strong></code><strong>.</strong> Metadata, including the object’s internal version and whether it’s managed, in addition to the spaces where it’s available.</p></li></ul><div><pre><code>{
+  "id": "9362b939-00a2-417f-81e0-d953fab7525d",
+  "data": {
+    "name": "Web logs",
+    "index_pattern": "kibana_sample_data_logs",
+    "time_field": "timestamp",
+    "allow_hidden_indices": false
+  },
+  "meta": {
+    "managed": false,
+    "version": "WzU3LDFd",
+    "spaces": [
+      "default"
+    ]
+  }
+}</code></pre></div><p>Beyond the basics, a data view can carry the settings that people usually configure by hand in the UI:</p><ul><li><p><strong>Field settings</strong>, with custom labels, descriptions, popularity, and field formatters, such as bytes, number, date, duration, and URL.</p></li><li><p><strong>Runtime fields</strong>, defined within <code>field_settings</code>, including composite runtime fields with multiple subfields.</p></li><li><p><strong>Field filters</strong> to exclude fields when fetching documents, with support for wildcard patterns.</p></li></ul><h3>How to keep the same data view ID across environments</h3><p><code>POST</code> lets Kibana pick the ID. <code>PUT /api/data_views/v2/{id}</code> lets you pick it, so the same data view can have the same ID in development and staging, as well as in production, and the dashboards that reference it keep working. This is the same technique that we described for <a href="https://www.elastic.co/search-labs/blog/dashboards-as-code-kibana-api" rel="noopener noreferrer">dashboards in the 9.5 post</a>.</p><p><code>PUT</code> behaves as an upsert and as a full replacement:</p><ul><li><p>If the ID doesn't exist, Kibana creates the data view with that ID and returns 201.</p></li><li><p>If it exists, Kibana replaces it and returns 200. Optional settings that you omit are removed.</p></li></ul><p>To update an existing data view, retrieve it with <code>GET /api/data_views/v2/{id}</code> and edit the response’s data object. Then, send the object as the <code>PUT</code> request body.</p><div><pre><code>PUT kbn:/api/data_views/v2/{id}
+{
+  "index_pattern": "logs-*",
+  "name": "Web logs",
+  "time_field": "@timestamp",
+  "field_settings": {
+    "bytes": {
+       "format": { 
+         "type": "bytes", 
+         "format": { "pattern": "0,0.[000]b" } 
+       }
+    },
+    "host_name": { "custom_label": "Host" },
+    "bytes_kb": {
+      "type": "double",
+      "script": "emit(doc['bytes'].value / 1024.0)",
+      "custom_label": "Bytes (KiB)"
+    }
+  }
+}</code></pre></div><h2>How to manage Discover sessions as code</h2><p>A Discover session is a saved Discover search: its tabs, queries, filters, columns, charts, and ES|QL controls. The new <code>/api/discover_sessions</code> API lets you create, read, update, and delete sessions with JSON, from a GitOps pipeline or a script. To update a session, use <code>PUT /api/discover_sessions/{id}</code><em> </em>with its complete definition. This replaces the existing session or creates it if the ID doesn't exist.&nbsp;</p><p>Sessions are made of tabs, and each tab has its own data source, set with <code>data_source.type</code>. There are three kinds. (To see how they fit together, explore the examples after the table.)</p><div><table><thead><tr><th><p><code><strong>data_source.type</strong></code></p></th><th><p><strong>What it points at</strong></p></th><th><p><strong>Where the definition lives</strong></p></th></tr></thead><tbody><tr><td><p><code>esql</code></p></td><td><p>An ES|QL query, no data view needed</p></td><td><p>In the tab's <code>query</code> field</p></td></tr><tr><td><p><code>data_view_reference</code></p></td><td><p>A saved data view, by ID</p></td><td><p>In a separate saved object, created with the<a href="https://www.elastic.co/docs/api/doc/kibana/group/endpoint-data-views-v2" rel="noopener noreferrer"> data views API</a></p></td></tr><tr><td><p><code>data_view_spec</code></p></td><td><p>A data view defined inline in the tab</p></td><td><p>In the session itself, as an ad hoc data view</p></td></tr></tbody></table></div><h3>Example: A Discover session with an ES|QL control</h3><p>The first of the three session tabs is an ES|QL query with a control that lets the viewer pick a file extension. The second aggregates with ES|QL, and the third is a classic tab on a saved data view. You can replicate the following example in the DevTools console using the <a href="https://www.elastic.co/docs/manage-data/ingest/sample-data" rel="noopener noreferrer">Kibana sample data logs</a>:</p><div><pre><code>POST kbn:/api/discover_sessions
+{
+  "title": "web-logs-investigation",
+  "tabs": [
+    {
+      "id": "esql-control",
+      "label": "By extension",
+      "data_source": {
+        "type": "esql",
+        "query": "FROM kibana_sample_data_logs | WHERE extension == ?ext | LIMIT 100"
+      },
+      "column_order": ["timestamp", "extension", "bytes"],
+      "time_range": { "from": "now-7d", "to": "now" },
+      "control_panels": [
+        {
+          "id": "ext-control",
+          "type": "esql_control",
+          "config": {
+            "control_type": "STATIC_VALUES",
+            "variable_name": "ext",
+            "variable_type": "values",
+            "available_options": ["css", "deb", "gz", "zip"],
+            "selected_options": ["css"],
+            "single_select": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "esql-stats",
+      "label": "Stats",
+      "data_source": {
+        "type": "esql",
+        "query": "FROM kibana_sample_data_logs | STATS count = COUNT(*) BY extension"
+      },
+      "time_range": { "from": "now-7d", "to": "now" }
+    },
+    {
+      "id": "classic",
+      "label": "Classic",
+      "data_source": {
+        "type": "data_view_reference",
+        "ref_id": "90943e30-9a47-11e8-b64d-95841ca0b247"
+      },
+      "time_range": { "from": "now-7d", "to": "now" }
+    }
+  ]
+}</code></pre></div><p>Open the new session in Discover at <code>/app/discover#/view/&lt;ID&gt;</code>, with the ID from the response. Each tab keeps its own time range, columns, sort order, and controls.</p><h3>Define a data view inside a Discover session with <code>data_view_spec</code></h3><p>With <code>data_view_spec</code>, the data view definition is stored inside the session’s tab, so you don’t need to create a separate saved data view. Discover uses it as an ad hoc data view.&nbsp;</p><p>The underlying Elasticsearch data must still exist in the target environment.</p><p>Replace the classic tab's <code>data_source</code><em> </em>with the following definition:</p><div><pre><code>"data_source": {
+  "type": "data_view_spec",
+  "name": "Inline logs",
+  "index_pattern": "kibana_sample_data_logs",
+  "time_field": "timestamp",
+  "field_settings": {
+    "bytes": { "custom_label": "Size in bytes" },
+    "ext_upper": {
+      "type": "keyword",
+      "script": "emit(doc['extension.keyword'].value.toUpperCase())"
+    }
+  }
+}</code></pre></div><p>Both data source types are practical. Use <code>data_view_reference</code>, together with the data views API, when many sessions and dashboards should share one definition. <code>data_view_spec</code> is helpful when a session needs a one-off runtime field and should travel as a single file.</p><h3>Add a metrics tab to a Discover session</h3><p>A Discover session tab can also be a <span>metrics</span> tab. Set <code>"type": "metrics"</code> (separate from <code>data_source.type</code>, which stays <code>esql</code>) on a tab with an ES|QL <code>TS</code> query over a time series <a href="https://www.elastic.co/docs/manage-data/data-store/data-streams" rel="noopener noreferrer">data stream</a> (TSDS). Choose grouping dimensions, a search_term to filter the metrics shown, aggregations for counters and gauges, and a percentile for histograms.</p><p>Add the following tab to the session’s tabs array, replacing <code>my-metrics-*</code><em> </em>with your TSDS:</p><div><pre><code>{
+  "id": "metrics",
+  "label": "Metrics",
+  "type": "metrics",
+  "data_source": { "type": "esql", "query": "TS my-metrics-*" },
+  "time_range": { "from": "now-1h", "to": "now" },
+  "dimensions": ["host.name"],
+  "search_term": "cpu",
+  "counter_aggregation": "sum",
+  "gauge_aggregation": "max",
+  "histogram_percentile": "p95"
+}</code></pre></div><h2>How to import a Kibana dashboard from a JSON file</h2><p>We <a href="https://www.elastic.co/search-labs/blog/dashboards-as-code-kibana-api" rel="noopener noreferrer">announced the Dashboards API in Elastic 9.5</a> to manage your dashboards as code. In 9.6, you can also use the UI to create a dashboard from a JSON file. On the Dashboards list view, users who can create dashboards now see an <a href="https://www.elastic.co/docs/explore-analyze/dashboards/import-dashboards" rel="noopener noreferrer"><strong>Import dashboard</strong></a> action in the app menu:</p><ol><li><p>Select <strong>Import dashboard</strong>.</p></li><li><p>Choose a JSON file that you exported earlier, from the Dashboards app or from the API.</p></li><li><p>Select <strong>Import</strong>. The dashboard is created, and the list refreshes.</p></li></ol><p>Kibana validates the file against the same schema that the API uses before it creates anything, so you find out about problems at import time:</p><ul><li><p>If the file isn't valid JSON or doesn't match the dashboard schema, you get an error above the file picker that explains what's wrong.</p></li><li><p>If the file contains properties that Kibana doesn't support, they’re removed and a warning lists them. You can still import.</p></li><li><p>If the file refers to related items, such as by-reference panels or data views, or if it refers to tags, a warning tells you, so you can check that those items exist in the target environment.</p></li><li><p>Files are limited to 1 MB.</p></li></ul><p>This is the quickest way to move one dashboard between environments or to start from a dashboard that someone shared in a repository. If you have a newline-delimited JSON (NDJSON) saved objects export instead, the flyout links to <a href="https://www.elastic.co/docs/extend/kibana/key-concepts/saved-objects/export" rel="noopener noreferrer">Saved Objects management</a>.</p><figure><img alt="Import dashboard button in the Kibana Dashboards list view, beside Create dashboard" src="https://images.contentstack.io/v3/assets/bltefdd0b53724fa2ce/bltf4812bc7b6b3c82a/6b161e9f6c73820f477c8fcd/image2.png"></figure><figure><img alt="Kibana Import dashboard flyout with a JSON file picker and a link to Saved Objects for NDJSON" src="https://images.contentstack.io/v3/assets/bltefdd0b53724fa2ce/bltf9a1cd21dbd04e40/6b161eb4ae1ea445ee49c469/image4.png"></figure><h2>How to export the JSON of a single dashboard panel</h2><p>Exporting a whole dashboard is sometimes more than you need. <a href="https://www.elastic.co/search-labs/blog/dashboards-as-code-kibana-api" rel="noopener noreferrer">&nbsp;In 9.5, we announced the Visualizations API</a> to manage your visualizations as code. In 9.6, every panel type supported by the Dashboards API now also has a UI option to view and export the JSON.</p><p>This helps in a few common cases, including:</p><ul><li><p>You built a chart in the UI and want to see its API definition, as a starting point for your own code.</p></li><li><p>You want to copy one panel into a dashboard that you manage as code.</p></li><li><p>You want to put a panel's JSON in a ticket or a pull request, or maybe in a prompt for an AI assistant.</p></li></ul><p>Combined with the import action, this gives you a complete loop: build in the UI, export the dashboard JSON, keep it in Git, and import it somewhere else.</p><figure><img alt="Export visualization as JSON flyout in Kibana showing one panel's JSON and a Download JSON button" src="https://images.contentstack.io/v3/assets/bltefdd0b53724fa2ce/bltbd4735525ef93bbb/6b161eeb3893235875ea542f/image3.png"></figure><h2>Kibana data views and Discover sessions API reference</h2><ul><li><p>Read the <a href="https://www.elastic.co/docs/api/doc/kibana/group/endpoint-data-views-v2" rel="noopener noreferrer">data views API reference</a> and the <a href="https://www.elastic.co/docs/api/doc/kibana/group/endpoint-discover-sessions" rel="noopener noreferrer">Discover sessions API reference</a>&nbsp;</p></li><li><p>Read the <a href="https://www.elastic.co/docs/api/kibana/group/endpoint-dashboards" rel="noopener noreferrer">Dashboards API documentation</a> and the <a href="https://www.elastic.co/search-labs/blog/dashboards-as-code-kibana-api" rel="noopener noreferrer">9.5 announcement post</a>.</p></li><li><p>Try it on <a href="https://cloud.elastic.co/registration" rel="noopener noreferrer">Elastic Cloud</a> or in your own cluster on 9.6.</p></li><li><p>Tell us what's missing, in the <a href="https://github.com/elastic/kibana/issues" rel="noopener noreferrer">Kibana repository</a>.</p></li></ul></div><div><p>How helpful was this content?</p><div><div><span><span>😕</span></span><span>Not helpful</span></div><div><span><span>😐</span></span><span>Somewhat helpful</span></div><div><span><span>😊</span></span><span>Very helpful</span></div></div><span></span></div><div><div><a href="https://discuss.elastic.co/c/elastic-community-ecosystem/elastic-labs/101" rel="noopener noreferrer"><span>Report an issue</span><span></span></a></div></div><div></div><div></div><h3><span>Related Content</span></h3><div><a href="https://www.elastic.co/search-labs/blog/kibana-s3-dataset-lookup-join-ai-agent" rel="noopener noreferrer"><span>Set up an Amazon S3 dataset in Kibana, with no JSON and no Dev Tools</span></a><div><img alt="" src="https://static-www.elastic.co/v3/assets/bltefdd0b53724fa2ce/blt3a40edfc43794368/6b20b6aa6a006e9d640ea496/image10.jpg"></div><div><div><a href="https://www.elastic.co/search-labs/blog/category/esql" rel="noopener noreferrer">ES|QL</a><a href="https://www.elastic.co/search-labs/blog/category/kibana" rel="noopener noreferrer">Kibana</a><a href="https://www.elastic.co/search-labs/blog/category/agentic-ai" rel="noopener noreferrer">Agentic AI</a></div><h3><span>Set up an Amazon S3 dataset in Kibana, with no JSON and no Dev Tools</span></h3><div><time>December 15, 2026</time><span>|</span><a href="https://www.elastic.co/search-labs/author/jonathan-simon" rel="noopener noreferrer">Jonathan Simon</a></div></div></div><div><a href="https://www.elastic.co/search-labs/blog/enhance-kibana-dashboards-ai" rel="noopener noreferrer"><span>Enhance in Kibana: Review and restyle an existing dashboard with one click</span></a><div><img alt="" src="https://static-www.elastic.co/v3/assets/bltefdd0b53724fa2ce/blt2ca1d7d165c6795e/6b128d2b38932329ceea4e26/enhance-kibana-dashboards.jpg"></div><div><div><a href="https://www.elastic.co/search-labs/blog/category/kibana" rel="noopener noreferrer">Kibana</a><a href="https://www.elastic.co/search-labs/blog/category/agentic-ai" rel="noopener noreferrer">Agentic AI</a><a href="https://www.elastic.co/search-labs/blog/category/esql" rel="noopener noreferrer">ES|QL</a></div><h3><span>Enhance in Kibana: Review and restyle an existing dashboard with one click</span></h3><div><time>December 04, 2026</time><span>|</span><a href="https://www.elastic.co/search-labs/author/teresa-alvarez-soler" rel="noopener noreferrer">Teresa Alvarez Soler</a><span>|</span><span><a href="https://www.elastic.co/search-labs/blog/kibana-data-views-discover-sessions-as-code#" rel="noopener noreferrer"><span>+1</span></a></span></div></div></div><div><a href="https://www.elastic.co/search-labs/blog/kibana-dashboards-undo-redo-esql-chart-layers" rel="noopener noreferrer"><span>Ctrl + Z comes to Kibana dashboards: 100 steps of undo, plus multilayer ES|QL charts</span></a><div><img alt="" src="https://static-www.elastic.co/v3/assets/bltefdd0b53724fa2ce/blta10eb69478843ed0/6b10ea08afd786a424b3f3e6/image9.png"></div><div><div><a href="https://www.elastic.co/search-labs/blog/category/kibana" rel="noopener noreferrer">Kibana</a><a href="https://www.elastic.co/search-labs/blog/category/esql" rel="noopener noreferrer">ES|QL</a><a href="https://www.elastic.co/search-labs/blog/category/analytics" rel="noopener noreferrer">Analytics</a></div><h3><span>Ctrl + Z comes to Kibana dashboards: 100 steps of undo, plus multilayer ES|QL charts</span></h3><div><time>December 03, 2026</time><span>|</span><a href="https://www.elastic.co/search-labs/author/teresa-alvarez-soler" rel="noopener noreferrer">Teresa Alvarez Soler</a></div></div></div><div><a href="https://www.elastic.co/search-labs/blog/esql-histogram-latency-distribution-heatmap" rel="noopener noreferrer"><span>Your p95 hides 95% of requests; ES|QL histogram charts don't</span></a><div><img alt="" src="https://static-www.elastic.co/v3/assets/bltefdd0b53724fa2ce/blt5707b72603c36358/6b07f64d4499b45b39513b19/image1.png"></div><div><div><a href="https://www.elastic.co/search-labs/blog/category/esql" rel="noopener noreferrer">ES|QL</a><a href="https://www.elastic.co/search-labs/blog/category/kibana" rel="noopener noreferrer">Kibana</a></div><h3><span>Your p95 hides 95% of requests; ES|QL histogram charts don't</span></h3><div><time>November 27, 2026</time><span>|</span><a href="https://www.elastic.co/search-labs/author/jonas-kunz" rel="noopener noreferrer">Jonas Kunz</a></div></div></div><div><a href="https://www.elastic.co/search-labs/blog/kibana-custom-panels-ai-dashboard-visuals" rel="noopener noreferrer"><span>Kibana custom panels: Any dashboard visual, generated from one prompt</span></a><div><img alt="" src="https://static-www.elastic.co/v3/assets/bltefdd0b53724fa2ce/bltca34a6f857c930f3/6ae90108332c2f39bea5fa3d/kibana-custom-panels.png"></div><div><div><a href="https://www.elastic.co/search-labs/blog/category/kibana" rel="noopener noreferrer">Kibana</a><a href="https://www.elastic.co/search-labs/blog/category/esql" rel="noopener noreferrer">ES|QL</a></div><h3><span>Kibana custom panels: Any dashboard visual, generated from one prompt</span></h3><div><time>November 23, 2026</time><span>|</span><a href="https://www.elastic.co/search-labs/author/teresa-alvarez-soler" rel="noopener noreferrer">Teresa Alvarez Soler</a><span>|</span><span><a href="https://www.elastic.co/search-labs/blog/kibana-data-views-discover-sessions-as-code#" rel="noopener noreferrer"><span>+1</span></a></span></div></div></div></div></div>
+      <nav class="page-actions" aria-label="条目操作">
+        <a class="action primary" href="https://www.elastic.co/search-labs/blog/kibana-data-views-discover-sessions-as-code" rel="noopener noreferrer">阅读原文</a>
+      </nav>
+    </article></div>
+  </main><footer class="site-footer"><div class="footer-shell"><p class="build-note">RSS 更新于 <time class="build-time" datetime="2026-12-26T18:13:51+08:00">2026年12月26日 18:13:51</time><span class="build-timezone"> · Asia/Shanghai</span></p></div></footer><button class="to-top" type="button">回顶部</button><script type="module">function e(){let e=document.documentElement,t=document.querySelector(`#theme-toggle`);t&&(t.textContent=e.classList.contains(`theme-dark`)?`浅色`:`深色`)}function t(){let e=document.querySelector(`.progress`),t=document.querySelector(`.to-top`),n=document.documentElement.scrollHeight-window.innerHeight,r=n>0?window.scrollY/n:0;e&&(e.style.width=`${r*100}%`),t?.classList.toggle(`visible`,window.scrollY>400)}function n(){e(),t()}document.addEventListener(`click`,t=>{let n=t.target;if(n instanceof Element){if(n.closest(`#theme-toggle`)){let t=document.documentElement.classList.toggle(`theme-dark`);localStorage.setItem(`rssongithub-theme`,t?`dark`:`light`),e()}else n.closest(`.to-top`)&&window.scrollTo({top:0,behavior:`smooth`})}}),window.addEventListener(`scroll`,t,{passive:!0}),document.readyState===`loading`?document.addEventListener(`DOMContentLoaded`,n,{once:!0}):n(),document.addEventListener(`astro:page-load`,n);</script></body></html>
